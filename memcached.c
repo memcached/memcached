@@ -756,6 +756,7 @@ conn *conn_new(const int sfd, enum conn_states init_state,
                 c->try_read_command = try_read_command_binary;
                 break;
             case negotiating_prot:
+                c->authenticated = false;
                 c->try_read_command = try_read_command_negotiate;
                 break;
 #ifdef PROXY
@@ -3703,18 +3704,26 @@ static int server_sockets(int port, enum network_transport transport,
                     p++; // skip an assumed ':'
 
                     if (strncmp(st, "ascii", len) == 0) {
+                        if (settings.sasl) {
+                            fprintf(stderr, "Cannot use ascii protocol with binary SASL authentication enabled\n");
+                            free(list);
+                            return 1;
+                        }
                         bproto = ascii_prot;
                     } else if (strncmp(st, "binary", len) == 0) {
                         if (settings.auth_file) {
-                            fprintf(stderr, "Cannot use binary protocol when ascii authentication enabled\n");
+                            fprintf(stderr, "Cannot use binary protocol with ascii authentication enabled\n");
                             free(list);
                             return 1;
                         }
                         bproto = binary_prot;
                     } else if (strncmp(st, "negotiating", len) == 0) {
                         if (settings.auth_file) {
-                            fprintf(stderr, "WARNING: negotiating ports are ascii only when ascii authentication enabled\n");
+                            fprintf(stderr, "WARNING: negotiating ports are ascii only with ascii authentication enabled\n");
                             bproto = ascii_prot;
+                        } else if (settings.sasl) {
+                            fprintf(stderr, "WARNING: negotiating ports are binary only with SASL authentication enabled\n");
+                            bproto = binary_prot;
                         } else {
                             bproto = negotiating_prot;
                         }
@@ -4019,7 +4028,8 @@ static void usage(void) {
     printf("-l, --listen=<addr>       interface to listen on (default: INADDR_ANY)\n"
            "                          can specify multiple comma separated listeners configured with different protocols\n"
            "                          format: proto[<protcol>]:tag[<name>]:ip:port\n"
-           "                          i.e -l proto[binary]:tag[services]:127.0.0.1:11211,proto[ascii]:tag_tools_:127.0.0.1:11212\n");
+           "                          i.e -l proto[binary]:tag[services]:127.0.0.1:11211,proto[ascii]:tag_tools_:127.0.0.1:11212\n"
+           "                          note: ascii or binary authentication restricts allowable protocols here\n");
 #ifdef TLS
     printf("                          if TLS/SSL is enabled, 'notls', 'btls', 'mtls' prefix can be used to\n"
            "                          specify for specific listeners no tls, basic tls, or peer-auth tls (i.e -l mtls:proto[ascii]:tag_tools_:127.0.0.1:11212\n");
