@@ -3679,7 +3679,7 @@ static int server_sockets(int port, enum network_transport transport,
                 p += strlen(btls) + 1;
             } else if (strncmp(p, mtls, strlen(mtls)) == 0) {
                 if (!settings.ssl_enabled) {
-                    fprintf(stderr, "'otls' option is valid only when SSL is enabled\n");
+                    fprintf(stderr, "'mtls' option is valid only when SSL is enabled\n");
                     free(list);
                     return 1;
                 }

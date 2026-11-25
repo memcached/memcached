@@ -12,6 +12,8 @@
 /* constant session ID context for application-level SSL session scoping.
  * used in server-side SSL session caching, when enabled. */
 #define SESSION_ID_CONTEXT "memcached"
+#define SESSION_ID_CONTEXT_BTLS "memcached:btls"
+#define SESSION_ID_CONTEXT_MTLS "memcached:mtls"
 
 #ifndef MAXPATHLEN
 #define MAXPATHLEN 4096
@@ -65,9 +67,19 @@ void *ssl_accept(conn *c, int sfd, bool *fail) {
         if (c->ssl_enabled == MC_SSL_ENABLED_NOPEER) {
             // Don't enforce peer certs for this socket.
             SSL_set_verify(ssl, SSL_VERIFY_NONE, NULL);
+            if (settings.ssl_session_cache) {
+                SSL_set_session_id_context(ssl,
+                        (const unsigned char *) SESSION_ID_CONTEXT_BTLS,
+                        strlen(SESSION_ID_CONTEXT_BTLS));
+            }
         } else if (c->ssl_enabled == MC_SSL_ENABLED_PEER) {
             // Force peer validation for this socket.
             SSL_set_verify(ssl, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);
+            if (settings.ssl_session_cache) {
+                SSL_set_session_id_context(ssl,
+                        (const unsigned char *) SESSION_ID_CONTEXT_MTLS,
+                        strlen(SESSION_ID_CONTEXT_MTLS));
+            }
         }
 
         ERR_clear_error();
