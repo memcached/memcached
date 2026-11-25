@@ -80,7 +80,7 @@ enum proxy_defines {
 // something terrible has gone wrong.
 #define META_KEY(p, key, nkey, bin) { \
     META_CHAR(p, 'k'); \
-    if (!bin) { \
+    if (!(bin)) { \
         memcpy(p, key, nkey); \
         p += nkey; \
     } else { \

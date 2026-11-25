@@ -1638,6 +1638,7 @@ enum store_item_type do_store_item(item *it, int comm, LIBEVENT_THREAD *t, const
                 // OOM trying to copy.
                 if (new_it == NULL)
                     break;
+                new_it->it_flags |= (old_it->it_flags & ITEM_KEY_BINARY);
                 /* copy data from it and old_it to new_it */
                 if (_store_item_copy_data(comm, old_it, new_it, it) == -1) {
                     // failed data copy
@@ -2316,6 +2317,7 @@ enum delta_result_type do_add_delta(LIBEVENT_THREAD *t, const char *key, const s
         }
         memcpy(ITEM_data(new_it), buf, res);
         memcpy(ITEM_data(new_it) + res, "\r\n", 2);
+        new_it->it_flags |= (it->it_flags & ITEM_KEY_BINARY);
         item_replace(it, new_it, hv, (settings.use_cas) ? get_cas_id() : 0);
         // Overwrite the older item's CAS with our new CAS since we're
         // returning the CAS of the old item below.

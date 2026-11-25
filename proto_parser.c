@@ -1036,6 +1036,9 @@ void process_mget_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp,
         if (it != NULL) {
             // I look forward to the day I get rid of this :)
             memcpy(ITEM_data(it), "\r\n", 2);
+            if (of.key_binary) {
+                it->it_flags |= ITEM_KEY_BINARY;
+            }
             // NOTE: This initializes the CAS value.
             do_item_link(it, hv, of.has_cas_in ? of.cas_id_in : get_cas_id());
             item_created = true;
@@ -1134,7 +1137,7 @@ void process_mget_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp,
                     p += tlen;
                     break;
                 case 'k':
-                    META_KEY(p, ITEM_key(it), it->nkey, (it->it_flags & ITEM_KEY_BINARY));
+                    META_KEY(p, ITEM_key(it), it->nkey, (of.key_binary || (it->it_flags & ITEM_KEY_BINARY)));
                     break;
             }
         }
@@ -1578,6 +1581,7 @@ void process_mdelete_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
             item *new_it = item_alloc(key, nkey, of.client_flags, of.exptime, 2);
             if (new_it != NULL) {
                 memcpy(ITEM_data(new_it), "\r\n", 2);
+                new_it->it_flags |= (it->it_flags & ITEM_KEY_BINARY);
                 if (do_store_item(new_it, NREAD_SET, t, hv, NULL, NULL,
                             of.has_cas_in ? of.cas_id_in : ITEM_get_cas(it), CAS_NO_STALE)) {
                     do_item_remove(it);
@@ -1740,6 +1744,9 @@ void process_marithmetic_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp
             if (it != NULL) {
                 memcpy(ITEM_data(it), tmpbuf, vlen);
                 memcpy(ITEM_data(it) + vlen, "\r\n", 2);
+                if (of.key_binary) {
+                    it->it_flags |= ITEM_KEY_BINARY;
+                }
                 if (do_store_item(it, NREAD_ADD, t, hv, NULL, &cas,
                             of.has_cas_in ? of.cas_id_in : get_cas_id(), CAS_NO_STALE)) {
                     item_created = true;
