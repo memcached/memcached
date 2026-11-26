@@ -466,7 +466,7 @@ static void _logger_log_proxy_errbe(logentry *e, const entry_details *d, const v
 
 static int _logger_parse_prx_errbe(logentry *e, char *scratch) {
     int total;
-    char rbuf[MAX_RBUF_READ * 3]; // x 3 for worst case URI encoding.
+    char rbuf[MAX_RBUF_READ * 3 + 1]; // x 3 for worst case URI encoding, + null.
     struct logentry_proxy_errbe *le = (void *)e->data;
     char *data = le->data;
     char *errmsg = data;
@@ -479,7 +479,7 @@ static int _logger_parse_prx_errbe(logentry *e, char *scratch) {
     data += le->be_labellen;
     char *be_rbuf = data;
 
-    uriencode(be_rbuf, rbuf, le->be_rbuflen, MAX_RBUF_READ * 3);
+    uriencode(be_rbuf, rbuf, le->be_rbuflen, sizeof(rbuf));
     if (le->retry) {
         total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
                 "ts=%lld.%d gid=%llu type=proxy_backend error=%.*s name=%.*s port=%.*s label=%.*s retry=%d\n",

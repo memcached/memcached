@@ -30,8 +30,11 @@ bool uriencode(const char *src, char *dst, const size_t srclen, const size_t dst
     int x;
     size_t d = 0;
     for (x = 0; x < srclen; x++) {
-        if (d + 4 > dstlen)
+        if (d + 4 > dstlen) {
+            /* callers use dst as a C string regardless of the return code */
+            dst[d] = '\0';
             return false;
+        }
         if (uriencode_map[(unsigned char) src[x]] != NULL) {
             memcpy(&dst[d], uriencode_map[(unsigned char) src[x]], 3);
             d += 3;
