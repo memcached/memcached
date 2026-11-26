@@ -112,6 +112,7 @@ static crawler crawlers[LARGEST_ID];
 
 static int crawler_count = 0;
 static volatile int do_run_lru_crawler_thread = 0;
+static bool crawler_thread_alive = false;
 static int lru_crawler_initialized = 0;
 static pthread_mutex_t lru_crawler_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t  lru_crawler_cond = PTHREAD_COND_INITIALIZER;
@@ -728,10 +729,11 @@ static void *item_crawler_thread(void *arg) {
     stats_state.lru_crawler_running = false;
     STATS_UNLOCK();
     }
+    settings.lru_crawler = false;
+    crawler_thread_alive = false;
     pthread_mutex_unlock(&lru_crawler_lock);
     if (settings.verbose > 2)
         fprintf(stderr, "LRU crawler thread stopping\n");
-    settings.lru_crawler = false;
 
     return NULL;
 }
@@ -769,17 +771,22 @@ int stop_item_crawler_thread(bool wait) {
 int start_item_crawler_thread(void) {
     int ret;
 
-    if (settings.lru_crawler)
-        return -1;
     pthread_mutex_lock(&lru_crawler_lock);
+    if (crawler_thread_alive) {
+        pthread_mutex_unlock(&lru_crawler_lock);
+        return -1;
+    }
+
     do_run_lru_crawler_thread = 1;
     if ((ret = pthread_create(&item_crawler_tid, NULL,
         item_crawler_thread, NULL)) != 0) {
         fprintf(stderr, "Can't create LRU crawler thread: %s\n",
             strerror(ret));
+        do_run_lru_crawler_thread = 0;
         pthread_mutex_unlock(&lru_crawler_lock);
         return -1;
     }
+    crawler_thread_alive = true;
     thread_setname(item_crawler_tid, "mc-itemcrawler");
     /* Avoid returning until the crawler has actually started */
     pthread_cond_wait(&lru_crawler_cond, &lru_crawler_lock);
