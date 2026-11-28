@@ -78,11 +78,11 @@ static int _process_request_mset(mcp_parser_t *pr) {
 
     int vlen = 0;
     if (mcmc_token_get_32(pr->request, &pr->tok, 2, &vlen) != MCMC_OK) {
-        return -1;
+        return PROCESS_REQUEST_ERROR;
     }
 
     if (vlen < 0 || vlen > (INT_MAX - 2)) {
-       return -1;
+        return PROCESS_REQUEST_ERROR;
     }
     vlen += 2;
 
@@ -129,11 +129,11 @@ static int _process_request_storage(mcp_parser_t *pr) {
 
     int vlen = 0;
     if (mcmc_token_get_32(pr->request, &pr->tok, 4, &vlen) != MCMC_OK) {
-        return -1;
+        return PROCESS_REQUEST_ERROR;
     }
 
     if (vlen < 0 || vlen > (INT_MAX - 2)) {
-       return -1;
+        return PROCESS_REQUEST_ERROR;
     }
     vlen += 2;
 

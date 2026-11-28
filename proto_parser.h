@@ -97,6 +97,8 @@ enum proxy_defines {
 #define PROCESS_REQUEST_OK 0
 #define PROCESS_REQUEST_BAD_FORMAT -1
 #define PROCESS_REQUEST_CMD_NOT_FOUND -2
+// ERROR responses risk protocol desync, close connection.
+#define PROCESS_REQUEST_ERROR -3
 int process_request(mcp_parser_t *pr, const char *command, size_t cmdlen);
 int mc_prcmp(mcp_parser_t *pr, int token, const char *s);
 bool mc_toktou32(mcp_parser_t *pr, int token, uint32_t *val);
