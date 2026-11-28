@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 
 use strict;
-use Test::More tests => 23;
+use Test::More tests => 27;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use MemcachedTest;
@@ -69,3 +69,14 @@ print $sock "incr text 1\r\n";
 is(scalar <$sock>,
    "CLIENT_ERROR cannot increment or decrement non-numeric value\r\n",
    "hi - 1 = 0");
+
+my $orig = "leak12345678";
+print $sock "set leak 0 0 12\r\n$orig\r\n";
+is(scalar <$sock>, "STORED\r\n", "stored value");
+print $sock "delete leak\r\n";
+is(scalar <$sock>, "DELETED\r\n", "deleted value");
+print $sock "set leak 0 0 2\r\n\r\n\r\n";
+is(scalar <$sock>, "STORED\r\n", "stored whitespace");
+print $sock "incr leak 0\r\n";
+my $res = scalar <$sock>;
+is($res, "CLIENT_ERROR cannot increment or decrement non-numeric value\r\n", "got $res");

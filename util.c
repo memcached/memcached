@@ -102,6 +102,22 @@ bool safe_strtoull(const char *str, uint64_t *out) {
     return false;
 }
 
+bool safe_strtoull_len(const char *str, uint64_t *out, size_t len) {
+    assert(out != NULL);
+    const char *cur = str;
+    const char *end = str + len;
+
+    // If the value is nothing but space, strtoull will walk right through it.
+    // So in cases where we know the length ahead of time we extra-wrap here.
+    while (cur < end && xisspace(*cur)) {
+        cur++;
+    }
+    if (cur == end) {
+        return false;
+    }
+    return safe_strtoull(str, out);
+}
+
 /* Could macro this. Decided to keep this unrolled for safety rather than add
  * the base parameter to all callers. Very few places need to parse a number
  * outside of base 10, currently exactly once, so splitting this up should

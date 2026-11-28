@@ -2264,7 +2264,7 @@ enum delta_result_type do_add_delta(LIBEVENT_THREAD *t, const char *key, const s
 
     ptr = ITEM_data(it);
 
-    if (!safe_strtoull(ptr, &value)) {
+    if (!safe_strtoull_len(ptr, &value, it->nbytes-2)) {
         do_item_remove(it);
         return NON_NUMERIC;
     }
