@@ -373,6 +373,32 @@ static enum test_return test_stats_prefix_dump(void) {
     return TEST_PASS;
 }
 
+static enum test_return test_uriencode(void) {
+    char src[64];
+    char dst[32];
+
+    uriencode_init();
+
+    // unreserved characters are copied as-is.
+    memset(dst, 'X', sizeof(dst));
+    assert(uriencode("abc-def_ghi.jkl~", dst, 16, sizeof(dst)));
+    assert(strcmp(dst, "abc-def_ghi.jkl~") == 0);
+
+    // everything else expands to three bytes.
+    memset(dst, 'X', sizeof(dst));
+    assert(uriencode("a b", dst, 3, sizeof(dst)));
+    assert(strcmp(dst, "a%20b") == 0);
+
+    // truncated output still has to be a usable C string.
+    memset(src, ' ', sizeof(src));
+    memset(dst, 'X', sizeof(dst));
+    assert(!uriencode(src, dst, sizeof(src), sizeof(dst)));
+    assert(memchr(dst, '\0', sizeof(dst)) != NULL);
+    assert(strlen(dst) % 3 == 0);
+
+    return TEST_PASS;
+}
+
 static enum test_return test_safe_strtoul(void) {
     uint32_t val;
     assert(safe_strtoul("123", &val));
@@ -2267,6 +2293,7 @@ struct testcase testcases[] = {
     { "stats_prefix_record_set", test_stats_prefix_record_set },
     { "stats_prefix_dump", test_stats_prefix_dump },
     { "issue_161", test_issue_161 },
+    { "uriencode", test_uriencode },
     { "strtol", test_safe_strtol },
     { "strtoll", test_safe_strtoll },
     { "strtoul", test_safe_strtoul },
