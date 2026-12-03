@@ -4,6 +4,8 @@
 #include <netdb.h>
 #include <unistd.h>
 #include <fcntl.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <string.h>
 #include <errno.h>
 #include <stdio.h>
@@ -867,6 +869,15 @@ int mcmc_connect(void *c, char *host, char *port, int options) {
                 close(sock);
                 goto end;
             }
+        }
+
+        // Disable Nagle. Requests are small and many may be pipelined on one
+        // connection; with Nagle on, a single lost segment holds every later
+        // write until the loss is detected by timer (TLP/RTO, 100ms+), stalling
+        // all requests on the connection. Best effort: don't fail the connect.
+        {
+            int nodelay = 1;
+            (void)setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &nodelay, sizeof(nodelay));
         }
 
         if (options & MCMC_OPTION_NONBLOCK) {
