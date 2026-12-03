@@ -794,7 +794,7 @@ item *process_update_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *re
             pthread_mutex_unlock(&t->stats.mutex);
         }
         LOGGER_LOG(t->l, LOG_MUTATIONS, LOGGER_ITEM_STORE,
-                NULL, status, comm, key, nkey, 0, 0, t->cur_sfd);
+                NULL, status, comm, key, nkey, 0, 0, 0, t->cur_sfd);
 
         /* Avoid stale data persisting in cache because we failed alloc.
          * Unacceptable for SET. Anywhere else too? */
@@ -1291,7 +1291,7 @@ error:
 }
 
 item *process_mset_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp,
-        uint64_t *cas_in, bool *has_cas_in, short *comm) {
+        uint64_t *cas_in, bool *has_cas_in, int *comm) {
     char binkey[KEY_MAX_LENGTH]; // if we decode a binary key, put it here.
     item *it;
     *comm = NREAD_SET;
@@ -1380,7 +1380,7 @@ item *process_mset_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp
         }
         // FIXME: LOGGER_LOG specific to mset, include options.
         LOGGER_LOG(t->l, LOG_MUTATIONS, LOGGER_ITEM_STORE,
-                NULL, status, comm, key, nkey, 0, t->cur_sfd);
+                NULL, status, *comm, key, nkey, 0, 0, 0, t->cur_sfd);
 
         /* Avoid stale data persisting in cache because we failed alloc. */
         // NOTE: only if SET mode?
@@ -1428,7 +1428,7 @@ error:
 void process_mset_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
     bool has_cas_in = false;
     uint64_t cas_in = 0;
-    short comm = 0;
+    int comm = 0;
     item *it = process_mset_cmd_start(t, pr, resp, &cas_in, &has_cas_in, &comm);
     char *errstr = "CLIENT_ERROR bad command line format";
 

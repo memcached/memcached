@@ -690,7 +690,7 @@ static void process_meta_command(conn *c, mcp_parser_t *pr) {
 static void process_mset_command(conn *c, mcp_parser_t *pr, mc_resp *resp) {
     bool has_cas_in = false;
     uint64_t cas_in = 0;
-    short comm = 0;
+    int comm = 0;
     item *it;
     char *errstr = "CLIENT_ERROR bad command line format";
     c->item = it = process_mset_cmd_start(c->thread, pr, resp, &cas_in, &has_cas_in, &comm);
