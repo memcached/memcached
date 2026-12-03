@@ -62,7 +62,7 @@ if(open $etchandle, $etcfile)
     foreach my $line (<$etchandle>)
     {
         $line ||= "";
-        $line =~ s/(?<!\\)\#[^\#]*//g;
+        $line =~ s/(?<!\\)\#.*//g;
         $line =~ s/\s+$//g;
         $line =~ s/^\s+//g;
         next unless $line;
@@ -82,7 +82,7 @@ if(open $etchandle, $etcfile)
     $params = [];
 }
 
-push @$params, "-u root" unless(grep "-u", @$params);
+unshift @$params, "-u root" unless(grep /(^|\s)(-u|--user)/, @$params);
 $params = join " ", @$params;
 
 if(-e $pidfile)
