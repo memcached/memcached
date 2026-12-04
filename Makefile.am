@@ -180,6 +180,15 @@ test_basic_tls:
 	fi
 endif
 
+FAKETIME_CMD = faketime -m -f --exclude-monotonic +16y
+
+test_2038: memcached-debug sizes testapp
+	@if ! $(FAKETIME_CMD) perl -e 'exit(time() < 2**31)'; then \
+	  echo "faketime didn't move clock past 2038, is faketime installed?"; \
+	  exit 1; \
+	fi
+	$(FAKETIME_CMD) $(MAKE) test
+
 test:	memcached-debug sizes testapp
 	$(builddir)/sizes
 	$(builddir)/testapp
