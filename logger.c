@@ -63,7 +63,7 @@ static void _logger_log_evictions(logentry *e, const entry_details *d, const voi
     item *it = (item *)entry;
     struct logentry_eviction *le = (struct logentry_eviction *) e->data;
 
-    le->exptime = (it->exptime > 0) ? (long long int)(it->exptime - current_time) : (long long int) -1;
+    le->exptime = (it->exptime > 0) ? (long long int)it->exptime - current_time : (long long int) -1;
     le->latime = current_time - it->time;
     le->it_flags = it->it_flags;
     le->nkey = it->nkey;
@@ -78,7 +78,7 @@ static void _logger_log_ext_write(logentry *e, const entry_details *d, const voi
     int ew_bucket = va_arg(ap, int);
 
     struct logentry_ext_write *le = (struct logentry_ext_write *) e->data;
-    le->exptime = (it->exptime > 0) ? (long long int)(it->exptime - current_time) : (long long int) -1;
+    le->exptime = (it->exptime > 0) ? (long long int)it->exptime - current_time : (long long int) -1;
     le->latime = current_time - it->time;
     le->it_flags = it->it_flags;
     le->nkey = it->nkey;
@@ -127,7 +127,7 @@ static void _logger_log_item_store(logentry *e, const entry_details *d, const vo
     le->nbytes = nbytes;
     le->clsid = clsid;
     if (ttl != 0) {
-        le->ttl = ttl - current_time;
+        le->ttl = (long long)ttl - current_time;
     } else {
         le->ttl = 0;
     }
@@ -224,7 +224,7 @@ static int _logger_parse_ise(logentry *e, char *scratch) {
 
     uriencode(le->key, keybuf, le->nkey, KEY_MAX_URI_ENCODED_LENGTH);
     total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
-            "ts=%lld.%d gid=%llu type=item_store key=%s status=%s cmd=%s ttl=%u clsid=%u cfd=%d size=%d\n",
+            "ts=%lld.%d gid=%llu type=item_store key=%s status=%s cmd=%s ttl=%lld clsid=%u cfd=%d size=%d\n",
             (long long int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
             keybuf, status_map[le->status], cmd, le->ttl, le->clsid, le->sfd,
             le->nbytes > 0 ? le->nbytes - 2 : 0); // CLRF
@@ -275,8 +275,8 @@ static int _logger_parse_ide(logentry *e, char *scratch) {
         cmd = cmd_map[le->cmd];
 
     total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
-                     "ts=%d.%d gid=%llu type=deleted key=%s cmd=%s clsid=%u size=%d\n",
-                     (int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
+                     "ts=%lld.%d gid=%llu type=deleted key=%s cmd=%s clsid=%u size=%d\n",
+                     (long long int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
                      keybuf, cmd, le->clsid,
                      le->nbytes > 0 ? le->nbytes - 2 : 0); // CLRF
     return total;

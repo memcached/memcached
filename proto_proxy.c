@@ -393,7 +393,7 @@ void *proxy_init(bool use_uring, bool proxy_memprofile) {
     // Create the cron table.
     lua_newtable(L);
     ctx->cron_ref = luaL_ref(L, LUA_REGISTRYINDEX);
-    ctx->cron_next = INT_MAX;
+    ctx->cron_next = CRON_NONE;
 
     // set up the shared state VM. Used by short-lock events (counters/state)
     // for global visibility.

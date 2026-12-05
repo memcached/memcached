@@ -103,6 +103,7 @@ int process_request(mcp_parser_t *pr, const char *command, size_t cmdlen);
 int mc_prcmp(mcp_parser_t *pr, int token, const char *s);
 bool mc_toktou32(mcp_parser_t *pr, int token, uint32_t *val);
 bool mc_tokto32(mcp_parser_t *pr, int token, int32_t *val);
+bool mc_tokto64(mcp_parser_t *pr, int token, int64_t *val);
 bool mc_toktod(mcp_parser_t *pr, int token, double *val);
 bool mc_parse_exptime(mc_resp *resp, mcp_parser_t *pr, int token, rel_time_t *exptime);
 

@@ -293,16 +293,16 @@ static void proxy_run_crons(proxy_ctx_t *ctx) {
     assert(ctx->cron_ref);
     struct timespec now;
 
-    // Fetch the cron table. Created on startup so must exist.
-    lua_rawgeti(L, LUA_REGISTRYINDEX, ctx->cron_ref);
-
     clock_gettime(CLOCK_REALTIME, &now);
     if (ctx->cron_next <= now.tv_sec) {
-        ctx->cron_next = INT_MAX;
+        ctx->cron_next = CRON_NONE;
     } else {
         // no crons ready.
         return;
     }
+
+    // Fetch the cron table. Created on startup so must exist.
+    lua_rawgeti(L, LUA_REGISTRYINDEX, ctx->cron_ref);
 
     // Loop the cron entries.
     lua_pushnil(L);

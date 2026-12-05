@@ -171,7 +171,7 @@ static void maxconns_handler(const evutil_socket_t fd, const short which, void *
  * unix time. Use the fact that delta can't exceed one month (and real time value can't
  * be that low).
  */
-rel_time_t realtime(const time_t exptime) {
+rel_time_t realtime(const int64_t exptime) {
     /* no. of seconds in 30 days - largest possible delta exptime */
 
     if (exptime == 0) return 0; /* 0 means never expire */

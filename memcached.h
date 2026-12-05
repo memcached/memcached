@@ -311,8 +311,7 @@ enum delta_result_type {
 };
 
 /** Time relative to server start. Smaller than time_t on 64-bit systems. */
-// TODO: Move to sub-header. needed in logger.h
-//typedef unsigned int rel_time_t;
+typedef unsigned int rel_time_t;
 
 /** Use X macros to avoid iterating over the stats fields during reset and
  * aggregation. No longer have to add new stats in 3+ places.
@@ -1063,7 +1062,7 @@ void out_string(conn *c, const char *str);
    than process_started, so lets aim for that. */
 #define EXPTIME_TO_POSITIVE_TIME(exptime) (exptime < 0) ? \
         REALTIME_MAXDELTA + 1 : exptime
-rel_time_t realtime(const time_t exptime);
+rel_time_t realtime(const int64_t exptime);
 item* limited_get(const char *key, size_t nkey, LIBEVENT_THREAD *t, uint32_t exptime, bool should_touch, bool do_update, bool *overflow);
 item* limited_get_locked(const char *key, size_t nkey, LIBEVENT_THREAD *t, bool do_update, uint32_t *hv, bool *overflow);
 // Read/Response object handlers.

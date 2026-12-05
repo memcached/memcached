@@ -434,8 +434,8 @@ static void process_get_command(conn *c, LIBEVENT_THREAD *t, mcp_parser_t *pr, p
     rel_time_t exptime = 0;
 
     if (should_touch) {
-        int32_t exptime_int = 0;
-        if (!mc_tokto32(pr, 1, &exptime_int)) {
+        int64_t exptime_int = 0;
+        if (!mc_tokto64(pr, 1, &exptime_int)) {
             out_string(c, "CLIENT_ERROR invalid exptime argument");
             return;
         }
@@ -1174,7 +1174,7 @@ static void process_extstore_command(conn *c, mcp_parser_t *pr) {
 }
 #endif
 static void process_flush_all_command(conn *c, mcp_parser_t *pr) {
-    int32_t exptime = 0;
+    int64_t exptime = 0;
     rel_time_t new_oldest = 0;
 
     pthread_mutex_lock(&c->thread->stats.mutex);
@@ -1188,7 +1188,7 @@ static void process_flush_all_command(conn *c, mcp_parser_t *pr) {
     }
 
     if (pr->tok.ntokens != (c->resp->noreply ? 2 : 1)) {
-        if (!mc_tokto32(pr, 1, &exptime)) {
+        if (!mc_tokto64(pr, 1, &exptime)) {
             out_string(c, "CLIENT_ERROR invalid exptime argument");
             return;
         }
