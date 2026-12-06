@@ -847,10 +847,24 @@ static int logger_thread_poll_watchers(int force_poll, int watcher) {
         /* Early detection of a disconnect. Otherwise we have to wait until
          * the next write
          */
+        if (watchers_pollfds[nfd].revents & (POLLHUP|POLLERR)) {
+            L_DEBUG("LOGGER: watcher connection closed or errored\n");
+            logger_thread_close_watcher(w);
+            nfd++;
+            continue;
+        }
         if (watchers_pollfds[nfd].revents & POLLIN) {
             char buf[1];
             int res = ((conn*)w->c)->read(w->c, buf, 1);
-            if (res == 0 || (res == -1 && (errno != EAGAIN && errno != EWOULDBLOCK))) {
+            if (res == 0 && !w->read_closed) {
+                const char *msg = "watcher_conn_read_closed=1\n";
+                char *tmp = (char *) bipbuf_request(w->buf, strlen(msg));
+                if (tmp) {
+                    memcpy(tmp, msg, strlen(msg));
+                    bipbuf_push(w->buf, strlen(msg));
+                    w->read_closed = true;
+                }
+            } else if (res == -1 && (errno != EAGAIN && errno != EWOULDBLOCK)) {
                 L_DEBUG("LOGGER: watcher closed remotely\n");
                 logger_thread_close_watcher(w);
                 nfd++;
@@ -858,10 +872,7 @@ static int logger_thread_poll_watchers(int force_poll, int watcher) {
             }
         }
         if ((data = bipbuf_peek_all(w->buf, &data_size)) != NULL) {
-            if (watchers_pollfds[nfd].revents & (POLLHUP|POLLERR)) {
-                L_DEBUG("LOGGER: watcher closed during poll() call\n");
-                logger_thread_close_watcher(w);
-            } else if (watchers_pollfds[nfd].revents & POLLOUT) {
+            if (watchers_pollfds[nfd].revents & POLLOUT) {
                 int total = 0;
 
                 /* We can write a bit. */

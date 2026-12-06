@@ -207,6 +207,7 @@ typedef struct  {
     uint64_t skipped; /* lines skipped since last successful print */
     uint64_t min_gid; /* don't show log entries older than this GID */
     bool failed_flush; /* recently failed to write out (EAGAIN), wait before retry */
+    bool read_closed; /* warn only once when the read side is closed */
     enum logger_watcher_type t; /* stderr, client, syslog, etc */
     uint16_t eflags; /* flags we are interested in */
     bipbuf_t *buf; /* per-watcher output buffer */
