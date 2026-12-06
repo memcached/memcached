@@ -412,9 +412,11 @@ static void process_get_command_err(conn *c, const char *errstr) {
     // Use passed in error or rescue the last error while processing.
     char wbuf[WRITE_BUFFER_SIZE];
     if (errstr) {
-        memcpy(wbuf, errstr, strlen(errstr));
+        memcpy(wbuf, errstr, strlen(errstr)+1);
     } else {
-        size_t l = c->resp->iov[0].iov_len;
+        struct iovec *iov = c->resp->iov;
+        size_t l = iov->iov_len - 2;
+        assert(iov->iov_len > 2);
         memcpy(wbuf, c->resp->wbuf, l);
         wbuf[l] = '\0';
     }

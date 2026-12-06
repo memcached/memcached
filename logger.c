@@ -157,6 +157,7 @@ static void _logger_log_conn_event(logentry *e, const entry_details *d, const vo
 
     struct logentry_conn_event *le = (struct logentry_conn_event *) e->data;
 
+    memset(&le->addr, 0, sizeof(le->addr));
     memcpy(&le->addr, addr, addrlen);
     le->sfd = sfd;
     le->transport = transport;
