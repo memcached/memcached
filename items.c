@@ -1470,6 +1470,7 @@ static void lru_maintainer_crawler_check(struct crawler_expired_data *cdata, log
             /* FIXME: Configurable? */
             uint64_t low_watermark = (possible_reclaims / 100) + 1;
             rel_time_t since_run = current_time - s->end_time;
+            bool skip_wait = next_crawl_wait[i] == 0;
             /* Don't bother if the payoff is too low. */
             for (x = 0; x < 60; x++) {
                 available_reclaims += s->histo[x];
@@ -1483,12 +1484,22 @@ static void lru_maintainer_crawler_check(struct crawler_expired_data *cdata, log
                 }
             }
 
-            if (available_reclaims == 0) {
+            if (available_reclaims <= low_watermark) {
                 next_crawl_wait[i] += 60;
             }
 
             if (next_crawl_wait[i] > MAX_MAINTCRAWL_WAIT) {
                 next_crawl_wait[i] = MAX_MAINTCRAWL_WAIT;
+            }
+
+            if (skip_wait || next_crawl_wait[i] == 0) {
+                // If the last run beat the watermark, allow re-running at the
+                // minimum wait time, else wait at least a minute.
+                if (s->reclaimed > low_watermark) {
+                    next_crawl_wait[i] = 0;
+                } else {
+                    next_crawl_wait[i] = 60;
+                }
             }
 
             next_crawls[i] = current_time + next_crawl_wait[i] + 5;
