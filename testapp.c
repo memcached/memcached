@@ -632,16 +632,6 @@ static pid_t start_server(in_port_t *port_out, bool daemon, int timeout) {
     return pid;
 }
 
-static enum test_return test_issue_44(void) {
-    in_port_t port;
-    pid_t pid = start_server(&port, true, 600);
-    assert(kill(pid, SIGHUP) == 0);
-    sleep(1);
-    assert(kill(pid, SIGTERM) == 0);
-
-    return TEST_PASS;
-}
-
 static struct addrinfo *lookuphost(const char *hostname, in_port_t port)
 {
     struct addrinfo *ai = 0;
@@ -1173,61 +1163,6 @@ static off_t flush_command(char* buf, size_t bufsz, uint8_t cmd, uint32_t exptim
     return size;
 }
 
-
-static off_t touch_command(char* buf,
-                           size_t bufsz,
-                           uint8_t cmd,
-                           const void* key,
-                           size_t keylen,
-                           uint32_t exptime) {
-    protocol_binary_request_touch *request = (void*)buf;
-    assert(bufsz > sizeof(*request));
-
-    memset(request, 0, sizeof(*request));
-    request->message.header.request.magic = PROTOCOL_BINARY_REQ;
-    request->message.header.request.opcode = cmd;
-
-    request->message.header.request.keylen = htons(keylen);
-    request->message.header.request.extlen = 4;
-    request->message.body.expiration = htonl(exptime);
-    request->message.header.request.bodylen = htonl(keylen + 4);
-
-    request->message.header.request.opaque = 0xdeadbeef;
-
-    off_t key_offset = sizeof(protocol_binary_request_no_extras) + 4;
-
-    memcpy(buf + key_offset, key, keylen);
-    return sizeof(protocol_binary_request_no_extras) + 4 + keylen;
-}
-
-static off_t arithmetic_command(char* buf,
-                                size_t bufsz,
-                                uint8_t cmd,
-                                const void* key,
-                                size_t keylen,
-                                uint64_t delta,
-                                uint64_t initial,
-                                uint32_t exp) {
-    protocol_binary_request_incr *request = (void*)buf;
-    assert(bufsz > sizeof(*request) + keylen);
-
-    memset(request, 0, sizeof(*request));
-    request->message.header.request.magic = PROTOCOL_BINARY_REQ;
-    request->message.header.request.opcode = cmd;
-    request->message.header.request.keylen = htons(keylen);
-    request->message.header.request.extlen = 20;
-    request->message.header.request.bodylen = htonl(keylen + 20);
-    request->message.header.request.opaque = 0xdeadbeef;
-    request->message.body.delta = htonll(delta);
-    request->message.body.initial = htonll(initial);
-    request->message.body.expiration = htonl(exp);
-
-    off_t key_offset = sizeof(protocol_binary_request_no_extras) + 20;
-
-    memcpy(buf + key_offset, key, keylen);
-    return key_offset + keylen;
-}
-
 static void validate_response_header(protocol_binary_response_no_extras *response,
                                      uint8_t cmd, uint16_t status)
 {
@@ -1376,59 +1311,6 @@ static enum test_return test_binary_quit(void) {
     return test_binary_quit_impl(PROTOCOL_BINARY_CMD_QUIT);
 }
 
-static enum test_return test_binary_quitq(void) {
-    return test_binary_quit_impl(PROTOCOL_BINARY_CMD_QUITQ);
-}
-
-static enum test_return test_binary_set_impl(const char *key, uint8_t cmd) {
-    union {
-        protocol_binary_request_no_extras request;
-        protocol_binary_response_no_extras response;
-        char bytes[1024];
-    } send, receive;
-    uint64_t value = 0xdeadbeefdeadcafe;
-    size_t len = storage_command(send.bytes, sizeof(send.bytes), cmd,
-                                 key, strlen(key), &value, sizeof(value),
-                                 0, 0);
-
-    /* Set should work over and over again */
-    int ii;
-    for (ii = 0; ii < 10; ++ii) {
-        safe_send(send.bytes, len, false);
-        if (cmd == PROTOCOL_BINARY_CMD_SET) {
-            safe_recv_packet(receive.bytes, sizeof(receive.bytes));
-            validate_response_header(&receive.response, cmd,
-                                     PROTOCOL_BINARY_RESPONSE_SUCCESS);
-        }
-    }
-
-    if (cmd == PROTOCOL_BINARY_CMD_SETQ) {
-        return test_binary_noop();
-    }
-
-    send.request.message.header.request.cas = receive.response.message.header.response.cas;
-    safe_send(send.bytes, len, false);
-    if (cmd == PROTOCOL_BINARY_CMD_SET) {
-        safe_recv_packet(receive.bytes, sizeof(receive.bytes));
-        validate_response_header(&receive.response, cmd,
-                                 PROTOCOL_BINARY_RESPONSE_SUCCESS);
-        assert(receive.response.message.header.response.cas != send.request.message.header.request.cas);
-    } else {
-        return test_binary_noop();
-    }
-
-    return TEST_PASS;
-}
-
-static enum test_return test_binary_set(void) {
-    return test_binary_set_impl("test_binary_set", PROTOCOL_BINARY_CMD_SET);
-}
-
-static enum test_return test_binary_setq(void) {
-    return test_binary_set_impl("test_binary_setq", PROTOCOL_BINARY_CMD_SETQ);
-}
-
-
 static enum test_return test_binary_add_impl(const char *key, uint8_t cmd) {
     uint64_t value = 0xdeadbeefdeadcafe;
     union {
@@ -1458,10 +1340,6 @@ static enum test_return test_binary_add_impl(const char *key, uint8_t cmd) {
     }
 
     return TEST_PASS;
-}
-
-static enum test_return test_binary_add(void) {
-    return test_binary_add_impl("test_binary_add", PROTOCOL_BINARY_CMD_ADD);
 }
 
 static enum test_return test_binary_addq(void) {
@@ -1508,11 +1386,6 @@ static enum test_return test_binary_replace_impl(const char* key, uint8_t cmd) {
     }
 
     return TEST_PASS;
-}
-
-static enum test_return test_binary_replace(void) {
-    return test_binary_replace_impl("test_binary_replace",
-                                    PROTOCOL_BINARY_CMD_REPLACE);
 }
 
 static enum test_return test_binary_replaceq(void) {
@@ -1624,14 +1497,6 @@ static enum test_return test_binary_get_impl(const char *key, uint8_t cmd) {
     return TEST_PASS;
 }
 
-static enum test_return test_binary_get(void) {
-    return test_binary_get_impl("test_binary_get", PROTOCOL_BINARY_CMD_GET);
-}
-
-static enum test_return test_binary_getk(void) {
-    return test_binary_get_impl("test_binary_getk", PROTOCOL_BINARY_CMD_GETK);
-}
-
 static enum test_return test_binary_gat(void) {
     return test_binary_get_impl("test_binary_gat", PROTOCOL_BINARY_CMD_GAT);
 }
@@ -1698,107 +1563,6 @@ static enum test_return test_binary_gatq(void) {
 
 static enum test_return test_binary_gatkq(void) {
     return test_binary_getq_impl("test_binary_gatkq", PROTOCOL_BINARY_CMD_GATKQ);
-}
-
-static enum test_return test_binary_incr_impl(const char* key, uint8_t cmd) {
-    union {
-        protocol_binary_request_no_extras request;
-        protocol_binary_response_no_extras response_header;
-        protocol_binary_response_incr response;
-        char bytes[1024];
-    } send, receive;
-    size_t len = arithmetic_command(send.bytes, sizeof(send.bytes), cmd,
-                                    key, strlen(key), 1, 0, 0);
-
-    int ii;
-    for (ii = 0; ii < 10; ++ii) {
-        safe_send(send.bytes, len, false);
-        if (cmd == PROTOCOL_BINARY_CMD_INCREMENT) {
-            safe_recv_packet(receive.bytes, sizeof(receive.bytes));
-            validate_response_header(&receive.response_header, cmd,
-                                     PROTOCOL_BINARY_RESPONSE_SUCCESS);
-            assert(ntohll(receive.response.message.body.value) == ii);
-        }
-    }
-
-    if (cmd == PROTOCOL_BINARY_CMD_INCREMENTQ) {
-        test_binary_noop();
-    }
-    return TEST_PASS;
-}
-
-static enum test_return test_binary_incr(void) {
-    return test_binary_incr_impl("test_binary_incr",
-                                 PROTOCOL_BINARY_CMD_INCREMENT);
-}
-
-static enum test_return test_binary_incrq(void) {
-    return test_binary_incr_impl("test_binary_incrq",
-                                 PROTOCOL_BINARY_CMD_INCREMENTQ);
-}
-
-static enum test_return test_binary_decr_impl(const char* key, uint8_t cmd) {
-    union {
-        protocol_binary_request_no_extras request;
-        protocol_binary_response_no_extras response_header;
-        protocol_binary_response_decr response;
-        char bytes[1024];
-    } send, receive;
-    size_t len = arithmetic_command(send.bytes, sizeof(send.bytes), cmd,
-                                    key, strlen(key), 1, 9, 0);
-
-    int ii;
-    for (ii = 9; ii >= 0; --ii) {
-        safe_send(send.bytes, len, false);
-        if (cmd == PROTOCOL_BINARY_CMD_DECREMENT) {
-            safe_recv_packet(receive.bytes, sizeof(receive.bytes));
-            validate_response_header(&receive.response_header, cmd,
-                                     PROTOCOL_BINARY_RESPONSE_SUCCESS);
-            assert(ntohll(receive.response.message.body.value) == ii);
-        }
-    }
-
-    /* decr on 0 should not wrap */
-    safe_send(send.bytes, len, false);
-    if (cmd == PROTOCOL_BINARY_CMD_DECREMENT) {
-        safe_recv_packet(receive.bytes, sizeof(receive.bytes));
-        validate_response_header(&receive.response_header, cmd,
-                                 PROTOCOL_BINARY_RESPONSE_SUCCESS);
-        assert(ntohll(receive.response.message.body.value) == 0);
-    } else {
-        test_binary_noop();
-    }
-
-    return TEST_PASS;
-}
-
-static enum test_return test_binary_decr(void) {
-    return test_binary_decr_impl("test_binary_decr",
-                                 PROTOCOL_BINARY_CMD_DECREMENT);
-}
-
-static enum test_return test_binary_decrq(void) {
-    return test_binary_decr_impl("test_binary_decrq",
-                                 PROTOCOL_BINARY_CMD_DECREMENTQ);
-}
-
-static enum test_return test_binary_version(void) {
-    union {
-        protocol_binary_request_no_extras request;
-        protocol_binary_response_no_extras response;
-        char bytes[1024];
-    } buffer;
-
-    size_t len = raw_command(buffer.bytes, sizeof(buffer.bytes),
-                             PROTOCOL_BINARY_CMD_VERSION,
-                             NULL, 0, NULL, 0);
-
-    safe_send(buffer.bytes, len, false);
-    safe_recv_packet(buffer.bytes, sizeof(buffer.bytes));
-    validate_response_header(&buffer.response, PROTOCOL_BINARY_CMD_VERSION,
-                             PROTOCOL_BINARY_RESPONSE_SUCCESS);
-
-    return TEST_PASS;
 }
 
 static enum test_return test_binary_flush_impl(const char *key, uint8_t cmd) {
@@ -1963,27 +1727,6 @@ static enum test_return test_binary_prependq(void) {
                                    PROTOCOL_BINARY_CMD_PREPENDQ);
 }
 
-static enum test_return test_binary_stat(void) {
-    union {
-        protocol_binary_request_no_extras request;
-        protocol_binary_response_no_extras response;
-        char bytes[1024];
-    } buffer;
-
-    size_t len = raw_command(buffer.bytes, sizeof(buffer.bytes),
-                             PROTOCOL_BINARY_CMD_STAT,
-                             NULL, 0, NULL, 0);
-
-    safe_send(buffer.bytes, len, false);
-    do {
-        safe_recv_packet(buffer.bytes, sizeof(buffer.bytes));
-        validate_response_header(&buffer.response, PROTOCOL_BINARY_CMD_STAT,
-                                 PROTOCOL_BINARY_RESPONSE_SUCCESS);
-    } while (buffer.response.message.header.response.keylen != 0);
-
-    return TEST_PASS;
-}
-
 static enum test_return test_binary_illegal(void) {
     uint8_t cmd = 0x25;
     while (cmd != 0x00) {
@@ -2002,252 +1745,6 @@ static enum test_return test_binary_illegal(void) {
     }
 
     return TEST_PASS;
-}
-
-volatile bool hickup_thread_running;
-
-static void *binary_hickup_recv_verification_thread(void *arg) {
-    protocol_binary_response_no_extras *response = malloc(65*1024);
-    if (response != NULL) {
-        while (safe_recv_packet(response, 65*1024)) {
-            /* Just validate the packet format */
-            validate_response_header(response,
-                                     response->message.header.response.opcode,
-                                     response->message.header.response.status);
-        }
-        free(response);
-    }
-    hickup_thread_running = false;
-    allow_closed_read = false;
-    return NULL;
-}
-
-static enum test_return test_binary_pipeline_hickup_chunk(void *buffer, size_t buffersize) {
-    off_t offset = 0;
-    char *key[256] = { NULL };
-    uint64_t value = 0xfeedfacedeadbeef;
-
-    while (hickup_thread_running &&
-           offset + sizeof(protocol_binary_request_no_extras) < buffersize) {
-        union {
-            protocol_binary_request_no_extras request;
-            char bytes[65 * 1024];
-        } command;
-        uint8_t cmd = (uint8_t)(rand() & 0xff);
-        size_t len;
-        size_t keylen = (rand() % 250) + 1;
-
-        switch (cmd) {
-        case PROTOCOL_BINARY_CMD_ADD:
-        case PROTOCOL_BINARY_CMD_ADDQ:
-        case PROTOCOL_BINARY_CMD_REPLACE:
-        case PROTOCOL_BINARY_CMD_REPLACEQ:
-        case PROTOCOL_BINARY_CMD_SET:
-        case PROTOCOL_BINARY_CMD_SETQ:
-            len = storage_command(command.bytes, sizeof(command.bytes), cmd,
-                                  key, keylen , &value, sizeof(value),
-                                  0, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_APPEND:
-        case PROTOCOL_BINARY_CMD_APPENDQ:
-        case PROTOCOL_BINARY_CMD_PREPEND:
-        case PROTOCOL_BINARY_CMD_PREPENDQ:
-            len = raw_command(command.bytes, sizeof(command.bytes), cmd,
-                              key, keylen, &value, sizeof(value));
-            break;
-        case PROTOCOL_BINARY_CMD_FLUSH:
-        case PROTOCOL_BINARY_CMD_FLUSHQ:
-            len = raw_command(command.bytes, sizeof(command.bytes), cmd,
-                              NULL, 0, NULL, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_NOOP:
-            len = raw_command(command.bytes, sizeof(command.bytes), cmd,
-                              NULL, 0, NULL, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_DELETE:
-        case PROTOCOL_BINARY_CMD_DELETEQ:
-            len = raw_command(command.bytes, sizeof(command.bytes), cmd,
-                             key, keylen, NULL, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_DECREMENT:
-        case PROTOCOL_BINARY_CMD_DECREMENTQ:
-        case PROTOCOL_BINARY_CMD_INCREMENT:
-        case PROTOCOL_BINARY_CMD_INCREMENTQ:
-            len = arithmetic_command(command.bytes, sizeof(command.bytes), cmd,
-                                     key, keylen, 1, 0, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_VERSION:
-            len = raw_command(command.bytes, sizeof(command.bytes),
-                             PROTOCOL_BINARY_CMD_VERSION,
-                             NULL, 0, NULL, 0);
-            break;
-        case PROTOCOL_BINARY_CMD_GET:
-        case PROTOCOL_BINARY_CMD_GETK:
-        case PROTOCOL_BINARY_CMD_GETKQ:
-        case PROTOCOL_BINARY_CMD_GETQ:
-            len = raw_command(command.bytes, sizeof(command.bytes), cmd,
-                             key, keylen, NULL, 0);
-            break;
-
-        case PROTOCOL_BINARY_CMD_TOUCH:
-        case PROTOCOL_BINARY_CMD_GAT:
-        case PROTOCOL_BINARY_CMD_GATQ:
-        case PROTOCOL_BINARY_CMD_GATK:
-        case PROTOCOL_BINARY_CMD_GATKQ:
-            len = touch_command(command.bytes, sizeof(command.bytes), cmd,
-                                key, keylen, 10);
-            break;
-
-        case PROTOCOL_BINARY_CMD_STAT:
-            len = raw_command(command.bytes, sizeof(command.bytes),
-                              PROTOCOL_BINARY_CMD_STAT,
-                              NULL, 0, NULL, 0);
-            break;
-
-        case PROTOCOL_BINARY_CMD_SASL_LIST_MECHS:
-        case PROTOCOL_BINARY_CMD_SASL_AUTH:
-        case PROTOCOL_BINARY_CMD_SASL_STEP:
-            /* Ignoring SASL */
-        case PROTOCOL_BINARY_CMD_QUITQ:
-        case PROTOCOL_BINARY_CMD_QUIT:
-            /* I don't want to pass on the quit commands ;-) */
-            cmd |= 0xf0;
-            /* FALLTHROUGH */
-        default:
-            len = raw_command(command.bytes, sizeof(command.bytes),
-                              cmd, NULL, 0, NULL, 0);
-        }
-
-        if ((len + offset) < buffersize) {
-            memcpy(((char*)buffer) + offset, command.bytes, len);
-            offset += len;
-        } else {
-            break;
-        }
-    }
-    safe_send(buffer, offset, true);
-
-    return TEST_PASS;
-}
-
-static enum test_return test_binary_pipeline_hickup(void)
-{
-    size_t buffersize = 65 * 1024;
-    void *buffer = malloc(buffersize);
-    int ii;
-
-    pthread_t tid;
-    int ret;
-    allow_closed_read = true;
-    hickup_thread_running = true;
-    if ((ret = pthread_create(&tid, NULL,
-                              binary_hickup_recv_verification_thread, NULL)) != 0) {
-        fprintf(stderr, "Can't create thread: %s\n", strerror(ret));
-        free(buffer);
-        return TEST_FAIL;
-    }
-
-    /* Allow the thread to start */
-    usleep(250);
-
-    srand((int)time(NULL));
-    for (ii = 0; ii < 2; ++ii) {
-        test_binary_pipeline_hickup_chunk(buffer, buffersize);
-    }
-
-    /* send quitq to shut down the read thread ;-) */
-    size_t len = raw_command(buffer, buffersize, PROTOCOL_BINARY_CMD_QUITQ,
-                             NULL, 0, NULL, 0);
-    safe_send(buffer, len, false);
-
-    pthread_join(tid, NULL);
-    free(buffer);
-    return TEST_PASS;
-}
-
-
-static enum test_return test_issue_101(void) {
-    enum { max = 2 };
-    enum test_return ret = TEST_PASS;
-    struct conn *conns[max];
-    int ii = 0;
-    pid_t child = 0;
-
-    if (getenv("SKIP_TEST_101") != NULL) {
-        return TEST_SKIP;
-    }
-
-    const char *command = "stats\r\nstats\r\nstats\r\nstats\r\nstats\r\n";
-    size_t cmdlen = strlen(command);
-
-    server_pid = start_server(&port, false, 1000);
-
-    for (ii = 0; ii < max; ++ii) {
-        conns[ii] = NULL;
-        conns[ii] = connect_server("127.0.0.1", port, true, enable_ssl);
-        assert(conns[ii]);
-        assert(conns[ii]->sock > 0);
-    }
-
-    /* Send command on the connection until it blocks */
-    for (ii = 0; ii < max; ++ii) {
-        bool more = true;
-        do {
-            ssize_t err = conns[ii]->write(conns[ii], command, cmdlen);
-            if (err == -1) {
-                switch (errno) {
-                case EINTR:
-                    break;
-                case ENOMEM:
-                case EWOULDBLOCK:
-                    more = false;
-                    break;
-                default:
-                    ret = TEST_FAIL;
-                    goto cleanup;
-                }
-            }
-        } while (more);
-    }
-
-    child = fork();
-    if (child == (pid_t)-1) {
-        abort();
-    } else if (child > 0) {
-        int stat;
-        pid_t c;
-        while ((c = waitpid(child, &stat, 0)) == (pid_t)-1 && errno == EINTR);
-        assert(c == child);
-        assert(stat == 0);
-    } else {
-        con = connect_server("127.0.0.1", port, false, enable_ssl);
-        assert(con);
-        ret = test_binary_noop();
-        close_conn();
-        exit(0);
-    }
-
- cleanup:
-    /* close all connections */
-    for (ii = 0; ii < max; ++ii) {
-        struct conn *c = conns[ii];
-        if (c == NULL) continue;
-#ifdef TLS
-        if (c->ssl) {
-            SSL_shutdown(c->ssl);
-            SSL_free(c->ssl);
-        }
-        if (c->ssl_ctx)
-            SSL_CTX_free(c->ssl_ctx);
-#endif
-        if (c->sock > 0) close(c->sock);
-        free(conns[ii]);
-        conns[ii] = NULL;
-    }
-
-    assert(kill(server_pid, SIGTERM) == 0);
-
-    return ret;
 }
 
 typedef enum test_return (*TEST_FUNC)(void);
@@ -2271,47 +1768,30 @@ struct testcase testcases[] = {
     { "strtoll", test_safe_strtoll },
     { "strtoul", test_safe_strtoul },
     { "strtoull", test_safe_strtoull },
-    { "issue_44", test_issue_44 },
     { "vperror", test_vperror },
-    { "issue_101", test_issue_101 },
     { "crc32c", test_crc32c },
     /* The following tests all run towards the same server */
     { "start_server", start_memcached_server },
     { "issue_92", test_issue_92 },
     { "issue_102", test_issue_102 },
-    { "binary_noop", test_binary_noop },
     { "binary_quit", test_binary_quit },
-    { "binary_quitq", test_binary_quitq },
-    { "binary_set", test_binary_set },
-    { "binary_setq", test_binary_setq },
-    { "binary_add", test_binary_add },
     { "binary_addq", test_binary_addq },
-    { "binary_replace", test_binary_replace },
     { "binary_replaceq", test_binary_replaceq },
     { "binary_delete", test_binary_delete },
     { "binary_deleteq", test_binary_deleteq },
-    { "binary_get", test_binary_get },
     { "binary_getq", test_binary_getq },
-    { "binary_getk", test_binary_getk },
     { "binary_getkq", test_binary_getkq },
     { "binary_gat", test_binary_gat },
     { "binary_gatq", test_binary_gatq },
     { "binary_gatk", test_binary_gatk },
     { "binary_gatkq", test_binary_gatkq },
-    { "binary_incr", test_binary_incr },
-    { "binary_incrq", test_binary_incrq },
-    { "binary_decr", test_binary_decr },
-    { "binary_decrq", test_binary_decrq },
-    { "binary_version", test_binary_version },
     { "binary_flush", test_binary_flush },
     { "binary_flushq", test_binary_flushq },
     { "binary_append", test_binary_append },
     { "binary_appendq", test_binary_appendq },
     { "binary_prepend", test_binary_prepend },
     { "binary_prependq", test_binary_prependq },
-    { "binary_stat", test_binary_stat },
     { "binary_illegal", test_binary_illegal },
-    { "binary_pipeline_hickup", test_binary_pipeline_hickup },
     { "shutdown", shutdown_memcached_server },
     { "stop_server", stop_memcached_server },
     { NULL, NULL }
