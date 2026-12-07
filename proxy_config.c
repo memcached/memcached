@@ -269,6 +269,7 @@ static void proxy_config_reload(proxy_ctx_t *ctx) {
         if (ctx->worker_failed) {
             STAT_INCR(ctx, config_reload_fails, 1);
             LOGGER_LOG(NULL, LOG_PROXYEVENTS, LOGGER_PROXY_CONFIG, NULL, "failed");
+            lua_pop(L, 1); // drop config pools return value
             return;
         }
     }
