@@ -4736,6 +4736,7 @@ int main (int argc, char **argv) {
     struct rlimit rlim;
     char *buf;
     char unit = '\0';
+    size_t optlen = 0;
     int size_max = 0;
     int retval = EXIT_SUCCESS;
     bool protocol_specified = false;
@@ -5188,8 +5189,17 @@ int main (int argc, char **argv) {
             }
             break;
         case 'I':
+            optlen = strlen(optarg);
+            if (optlen < 1) {
+                fprintf(stderr, "Missing argument to -I\n");
+                exit(EX_USAGE);
+            }
             buf = strdup(optarg);
-            unit = buf[strlen(buf)-1];
+            if (buf == NULL) {
+                fprintf(stderr, "Failed allocation during argument parsing\n");
+                exit(EX_USAGE);
+            }
+            unit = buf[optlen-1];
             if (unit == 'k' || unit == 'm' ||
                 unit == 'K' || unit == 'M') {
                 buf[strlen(buf)-1] = '\0';
