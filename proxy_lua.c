@@ -646,11 +646,9 @@ static mcp_backend_wrap_t *_mcplib_make_backendconn(lua_State *L, mcp_backend_la
         // set 100% of the time and I don't want to introduce a crash right now,
         // so I'm writing this overly long comment. :)
         int flags = MCMC_OPTION_NONBLOCK;
-        STAT_L(ctx);
-        if (ctx->tunables.tcp_keepalive) {
+        if (bel->tunables.tcp_keepalive) {
             flags |= MCMC_OPTION_TCP_KEEPALIVE;
         }
-        STAT_UL(ctx);
         bec->connect_flags = flags;
 
         // FIXME: remove ifdef via an initialized checker? or
