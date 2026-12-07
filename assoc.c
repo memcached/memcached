@@ -189,7 +189,7 @@ void assoc_delete(const char *key, const size_t nkey, const uint32_t hv) {
 }
 
 
-static volatile int do_run_maintenance_thread = 1;
+static volatile int do_run_maintenance_thread = 0;
 
 #define DEFAULT_HASH_BULK_MOVE 1
 int hash_bulk_move = DEFAULT_HASH_BULK_MOVE;
@@ -275,6 +275,7 @@ int start_assoc_maintenance_thread(void) {
         }
     }
 
+    do_run_maintenance_thread = 1;
     if ((ret = pthread_create(&maintenance_tid, NULL,
                               assoc_maintenance_thread, NULL)) != 0) {
         fprintf(stderr, "Can't create thread: %s\n", strerror(ret));
@@ -285,6 +286,9 @@ int start_assoc_maintenance_thread(void) {
 }
 
 void stop_assoc_maintenance_thread(void) {
+    if (!do_run_maintenance_thread) {
+        return;
+    }
     mutex_lock(&maintenance_lock);
     do_run_maintenance_thread = 0;
     pthread_cond_signal(&maintenance_cond);
