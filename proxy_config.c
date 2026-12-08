@@ -241,6 +241,7 @@ static void proxy_config_reload(proxy_ctx_t *ctx) {
         // Failed to load. log and wait for a retry.
         STAT_INCR(ctx, config_reload_fails, 1);
         LOGGER_LOG(NULL, LOG_PROXYEVENTS, LOGGER_PROXY_CONFIG, NULL, "failed");
+        lua_settop(L, 0); // Clear any errors on stack
         return;
     }
 
@@ -498,7 +499,7 @@ static int proxy_load_files(proxy_ctx_t *ctx) {
         res = _run_pcall(L, 0, LUA_MULTRET);
         if (res != LUA_OK) {
             fprintf(stderr, "ERROR: Failed to load data into lua config state: %s\n", lua_tostring(L, -1));
-            exit(EXIT_FAILURE);
+            return -1;
         }
 
         db = db->next;
@@ -521,18 +522,21 @@ int proxy_load_config(void *arg) {
 
     // load each of the data files in order.
     res = proxy_load_files(ctx);
+    if (res != 0) {
+        return res;
+    }
 
     // call the mcp_config_pools function to get the central backends.
     lua_getglobal(L, "mcp_config_pools");
 
     if (lua_isnil(L, -1)) {
         fprintf(stderr, "ERROR: Configuration file missing 'mcp_config_pools' function\n");
-        exit(EXIT_FAILURE);
+        return -1;
     }
     lua_pushnil(L); // no "old" config yet.
     if (_run_pcall(L, 1, 1) != LUA_OK) {
         fprintf(stderr, "ERROR: Failed to execute mcp_config_pools: %s\n", lua_tostring(L, -1));
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     // result is our main config.
