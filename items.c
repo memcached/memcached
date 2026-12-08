@@ -1243,7 +1243,7 @@ int lru_pull_tail(const int orig_id, const int cur_lru,
         }
     }
 
-    if (do_slab_reassign) {
+    if (do_slab_reassign && settings.slab_reassign) {
         slabs_reassign(settings.slab_rebal, -1, orig_id, SLABS_REASSIGN_ALLOW_EVICTIONS);
     }
 
