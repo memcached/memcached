@@ -41,6 +41,7 @@
    1.4  31 May 2021  Correct register constraints on assembly instructions
  */
 
+#include <config.h>
 #include <pthread.h>
 #include "crc32c.h"
 
@@ -275,7 +276,7 @@ void crc32c_init(void) {
 }
 
 #elif defined(__aarch64__) && (defined(__linux__) || defined(__APPLE__))
-#if defined(__linux__) && defined(HAVE_SYS_AUX_H)
+#if defined(__linux__) && defined(HAVE_SYS_AUXV_H)
 #include <sys/auxv.h>
 #elif defined(__APPLE__)
 #include <sys/sysctl.h>
