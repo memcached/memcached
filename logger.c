@@ -937,7 +937,7 @@ static void *logger_thread(void *arg) {
 
         /* Call function to iterate each logger. */
         pthread_mutex_lock(&logger_stack_lock);
-        if (watcher_count == 0) {
+        if (watcher_count == 0 && do_run_logger_thread) {
             // Not bothering to loop on the condition here since it's fine to
             // walk through with zero watchers.
             pthread_cond_wait(&logger_stack_cond, &logger_stack_lock);
@@ -984,8 +984,6 @@ static int start_logger_thread(void) {
 }
 
 static int stop_logger_thread(void) {
-    // Guarantees that the logger thread is waiting on 'logger_stack_cond'
-    // before we signal it.
     pthread_mutex_lock(&logger_stack_lock);
     do_run_logger_thread = 0;
     pthread_cond_signal(&logger_stack_cond);
