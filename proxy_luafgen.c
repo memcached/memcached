@@ -1653,7 +1653,7 @@ int mcplib_rcontext_request_new(lua_State *L) {
 
     // create new request object
     mcp_parser_t pr = {0};
-    mcp_request_t *rq = mcp_new_request(L, &pr, " ", 1);
+    mcp_request_t *rq = mcp_new_request(L, &pr, "\r\n", 2);
 
     _mcplib_rcontext_ref_uobj(L, rctx, rq, RQUEUE_TYPE_UOBJ_REQ);
     return 1;
