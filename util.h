@@ -4,6 +4,7 @@
 void uriencode_init(void);
 bool uriencode(const char *src, char *dst, const size_t srclen, const size_t dstlen);
 char *uriencode_p(const char *src, char *dst, const size_t srclen);
+size_t uriencode_len(const char *src, const size_t srclen);
 
 /*
  * Wrappers around strtoull/strtoll that are safer and easier to
@@ -15,6 +16,7 @@ char *uriencode_p(const char *src, char *dst, const size_t srclen);
  * returns true if conversion succeeded.
  */
 bool safe_strtoull(const char *str, uint64_t *out);
+bool safe_strtoull_len(const char *str, uint64_t *out, size_t len);
 bool safe_strtoull_hex(const char *str, uint64_t *out);
 bool safe_strtoll(const char *str, int64_t *out);
 bool safe_strtoul(const char *str, uint32_t *out);

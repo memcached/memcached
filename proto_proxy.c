@@ -984,9 +984,10 @@ static void proxy_process_command(conn *c, char *command, size_t cmdlen, bool mu
             return;
         }
         proxy_out_errstring(c->resp, PROXY_CLIENT_ERROR, "parsing request");
-        if (ret == -2) {
+        if (ret == PROCESS_REQUEST_CMD_NOT_FOUND || ret == PROCESS_REQUEST_ERROR) {
             // Kill connection on more critical parse failure.
-            conn_set_state(c, conn_closing);
+            conn_set_state(c, conn_mwrite);
+            c->close_after_write = true;
         }
         return;
     }

@@ -1662,6 +1662,11 @@ void process_command_ascii(conn *c, char *command, size_t cmdlen) {
     } else if (ret == PROCESS_REQUEST_BAD_FORMAT) {
         out_string(c, "CLIENT_ERROR bad command line format");
         return;
+    } else if (ret == PROCESS_REQUEST_ERROR) {
+        out_string(c, "CLIENT_ERROR bad command line format");
+        conn_set_state(c, conn_mwrite);
+        c->close_after_write = true;
+        return;
     }
 
     out_string(c, "ERROR");

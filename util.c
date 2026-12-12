@@ -61,6 +61,19 @@ char *uriencode_p(const char *src, char *dst, const size_t srclen) {
     return dst+d;
 }
 
+size_t uriencode_len(const char *src, const size_t srclen) {
+    int x;
+    size_t len = 0;
+    for (x = 0; x < srclen; x++) {
+        if (uriencode_map[(unsigned char) src[x]] != NULL) {
+            len += 3;
+        } else {
+            len++;
+        }
+    }
+    return len;
+}
+
 /* Avoid warnings on solaris, where isspace() is an index into an array, and gcc uses signed chars */
 #define xisspace(c) isspace((unsigned char)c)
 
@@ -87,6 +100,22 @@ bool safe_strtoull(const char *str, uint64_t *out) {
         return true;
     }
     return false;
+}
+
+bool safe_strtoull_len(const char *str, uint64_t *out, size_t len) {
+    assert(out != NULL);
+    const char *cur = str;
+    const char *end = str + len;
+
+    // If the value is nothing but space, strtoull will walk right through it.
+    // So in cases where we know the length ahead of time we extra-wrap here.
+    while (cur < end && xisspace(*cur)) {
+        cur++;
+    }
+    if (cur == end) {
+        return false;
+    }
+    return safe_strtoull(str, out);
 }
 
 /* Could macro this. Decided to keep this unrolled for safety rather than add
