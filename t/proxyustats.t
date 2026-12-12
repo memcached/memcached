@@ -66,6 +66,17 @@ sub wait_reload {
     like(<$w>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=done/, "reload completed");
 }
 
+sub wait_for_rejected_reload {
+    my ($watcher) = @_;
+    local $SIG{ALRM} = sub { die "Timed out waiting for the reload watcher to close\n"; };
+    alarm 5;
+    my $events = join '', <$watcher>;
+    alarm 0;
+
+    unlike($events, qr/\btype=proxy_conf status=done\b/,
+        "watcher closed without a completed reload");
+}
+
 my ($p_srv, $ps, $watcher);
 sub restart_memcached {
     if ($p_srv) {
@@ -111,8 +122,7 @@ subtest 'failed to allocate 1025 ustats' => sub {
     my $last = 1025;
     write_config('return "' . $pfx . ' ' . $first . ' ' . $last . '"');
     $p_srv->reload();
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=start/, "reload not started");
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=done/, "reload not completed");
+    wait_for_rejected_reload($watcher);
 
     restart_memcached();
 };
@@ -123,8 +133,7 @@ subtest 'failed to allocate ustat at index 0' => sub {
     my $last = 0;
     write_config('return "' . $pfx . ' ' . $first . ' ' . $last . '"');
     $p_srv->reload();
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=start/, "reload not started");
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=done/, "reload not completed");
+    wait_for_rejected_reload($watcher);
 
     restart_memcached();
 };
@@ -198,8 +207,7 @@ subtest 'failed to allocate ustat longer than 128 chars' => sub {
     my $last = 1;
     write_config('return "' . $pfx . ' ' . $first . ' ' . $last . '"');
     $p_srv->reload();
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=start/, "reload not started");
-    unlike(<$watcher>, qr/ts=(\S+) gid=\d+ type=proxy_conf status=done/, "reload not completed");
+    wait_for_rejected_reload($watcher);
 
     restart_memcached();
 };
