@@ -275,8 +275,8 @@ sub is_running {
 #   $args        - Additional memcached command-line arguments.
 #   $passed_port - Optional TCP port; undef allows automatic selection.
 #   %opts        - Optional overrides:
-#       -disable_udp => 1  Skip automatically adding a UDP listener.
-#       -disable_ssl => 1  Skip automatic TLS setup, even with SSL_TEST enabled.
+#       disable_udp => 1  Skip automatically adding a UDP listener.
+#       disable_ssl => 1  Skip automatic TLS setup, even with SSL_TEST enabled.
 #
 # Returns:
 #   A Memcached::Handle containing the connected socket and server details.
@@ -288,14 +288,14 @@ sub new_memcached {
     my $args = shift;
     my $passed_port = shift;
     my %opts = (
-        -disable_udp => 0,
-        -disable_ssl => 0,
+        disable_udp => 0,
+        disable_ssl => 0,
         @_
     );
 
     my $port = $passed_port;
     my $host = '127.0.0.1';
-    my $ssl_enabled  = $opts{-disable_ssl} ? 0 : enabled_tls_testing();
+    my $ssl_enabled  = $opts{disable_ssl} ? 0 : enabled_tls_testing();
     my $unix_socket_disabled  = !supports_unix_socket();
     my $use_external = 0;
     if ($ENV{T_MEMD_EXTERNAL}) {
@@ -339,7 +339,7 @@ sub new_memcached {
             $udpport = 31000;
         }
         $args .= " -p $port";
-        if (!$opts{-disable_udp} && supports_udp() && $args !~ /-U (\S+)/) {
+        if (!$opts{disable_udp} && supports_udp() && $args !~ /-U (\S+)/) {
             $args .= " -U $udpport";
         }
         if ($ssl_enabled) {
