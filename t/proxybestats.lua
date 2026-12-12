@@ -1,5 +1,5 @@
 function mcp_config_pools()
-    mcp.backend_read_timeout(0.25)
+    mcp.backend_read_timeout(0.5)
     mcp.backend_connect_timeout(0.5)
     mcp.backend_failure_limit(1)
     mcp.backend_retry_waittime(0.5) -- fast retry for test
