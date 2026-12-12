@@ -108,6 +108,8 @@ struct mcp_memprofile {
 #define SHAREDVM_FGENSLOT_IDX 2
 #define SHAREDVM_BACKEND_IDX 3
 
+#define CRON_NONE (sizeof(time_t) > 4 ? UINT32_MAX : INT32_MAX)
+
 #define P_OK 0
 
 typedef struct _io_pending_proxy_t io_pending_proxy_t;
@@ -209,7 +211,7 @@ typedef struct {
     globalobj_head_t manager_head; // stack for pool deallocation.
     int config_generation; // counter tracking config reloads
     int cron_ref; // reference to lua cron table
-    int cron_next; // next cron to sleep to / execute
+    uint32_t cron_next; // next cron to sleep to / execute
     bool worker_done; // signal variable for the worker lock/cond system.
     bool worker_failed; // covered by worker_lock as well.
     bool use_uring; // use IO_URING for backend connections.
@@ -301,6 +303,7 @@ struct mcp_cron_s {
 struct mcp_backend_label_s {
     char name[MAX_NAMELEN+1];
     char port[MAX_PORTLEN+1];
+    char source[MAX_NAMELEN+1];
     char label[MAX_LABELLEN+1];
     size_t llen; // cache label length for small speedup in pool creation.
     int conncount; // number of sockets to make.
@@ -367,6 +370,7 @@ struct mcp_backend_s {
     struct proxy_tunables tunables; // this gets copied a few times for speed.
     char name[MAX_NAMELEN+1];
     char port[MAX_PORTLEN+1];
+    char source[MAX_NAMELEN+1];
     char label[MAX_LABELLEN+1];
     struct mcp_backendconn_s be[];
 };

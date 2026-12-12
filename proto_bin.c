@@ -868,6 +868,7 @@ static void process_bin_complete_sasl_auth(conn *c) {
         c->thread->stats.auth_cmds++;
         c->thread->stats.auth_errors++;
         pthread_mutex_unlock(&c->thread->stats.mutex);
+        c->close_after_write = true;
     }
 }
 
@@ -1151,8 +1152,7 @@ static void process_bin_update(conn *c, char *extbuf) {
         }
         /* FIXME: losing c->cmd since it's translated below. refactor? */
         LOGGER_LOG(c->thread->l, LOG_MUTATIONS, LOGGER_ITEM_STORE,
-                NULL, status, 0, key, nkey, req->message.body.expiration,
-                0, c->sfd);
+                NULL, status, 0, key, nkey, 0, 0, 0, c->sfd);
 
         /* Avoid stale data persisting in cache because we failed alloc.
          * Unacceptable for SET. Anywhere else too? */

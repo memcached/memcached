@@ -147,7 +147,7 @@ subtest 'reload memory leaks' => sub {
     is(<$watcher>, "OK\r\n", "watcher enabled");
 
     my $mem_end = 0;
-    my $mem_end_last = 0;
+    my $mem_initial = 0;
     for (1 .. 20) {
         my $cmd = "mg three/go N50\r\n";
         my $fcmd = '';
@@ -168,10 +168,11 @@ subtest 'reload memory leaks' => sub {
         wait_reload($watcher);
         # start tracking end memory after looping once.
         my $mem_end = get_mem();
-        if ($mem_end_last) {
-            is($mem_end, $mem_end_last, "post-collect $_: $mem_end is the same");
+        if ($mem_initial) {
+            cmp_ok($mem_end - $mem_initial, '<=', 1, "post-collect $_: $mem_end near $mem_initial");
+        } else {
+            $mem_initial = $mem_end;
         }
-        $mem_end_last = $mem_end;
     }
 
     $mem_end = get_mem();

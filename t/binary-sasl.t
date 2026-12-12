@@ -6,6 +6,7 @@ use Cwd;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use MemcachedTest;
+use IO::Select;
 
 my $supports_sasl = supports_sasl();
 
@@ -13,7 +14,7 @@ use Test::More;
 
 if (supports_sasl()) {
     if ($ENV{'RUN_SASL_TESTS'}) {
-        plan tests => 34;
+        plan tests => 36;
     } else {
         plan skip_all => 'Skipping SASL tests';
         exit 0;
@@ -135,6 +136,14 @@ my $delete = sub {
     $empty->($key);
 };
 
+my $closed = sub {
+    my $c = shift;
+    my $sock = $c->{socket};
+    my $buf;
+    ok(IO::Select->new($sock)->can_read(5) && !sysread($sock, $buf, 1),
+        "connection closed after bad auth");
+};
+
 # BEGIN THE TEST
 ok($server, "started the server");
 
@@ -204,8 +213,10 @@ is ($mc->authenticate('testuser', 'testpass', "X" x 40), 0x4, "bad mech");
 
 # Attempt bad authentication.
 is ($mc->authenticate('testuser', 'wrongpassword'), 0x20, "bad auth");
+$closed->($mc);
 
 # Now try good authentication and make the tests work.
+$mc = MC::Client->new;
 is ($mc->authenticate('testuser', 'testpass'), 0, "authenticated");
 # these should work
 {
@@ -237,11 +248,7 @@ $empty->('x');
 
     # Attempt bad authentication.
     is ($mc->authenticate('testuser', 'wrongpassword'), 0x20, "bad auth");
-
-    # This should fail because $mc is not authenticated
-    my ($status, $val)= $mc->set('x', "somevalue");
-    ok($status, "this fails to authenticate");
-    cmp_ok($status,'==',ERR_AUTH_ERROR, "error code matches");
+    $closed->($mc);
 }
 $empty->('x', 'somevalue');
 
@@ -250,6 +257,8 @@ $empty->('x', 'somevalue');
 
     # Attempt bad authentication.
     is ($mc->authenticate('testuser', 'wrongpassword'), 0x20, "bad auth");
+    $closed->($mc);
+    $mc = MC::Client->new;
 
     # Mix an authenticated connection and an unauthenticated connection to
     # confirm c->authenticated is not shared among connections
@@ -267,6 +276,7 @@ $empty->('x', 'somevalue');
 {
     my $mc = MC::Client->new;
     is ($mc->sasl_step('testuser', 'testpass'), 0x20, "sasl_step_fails_no_segfault");
+    $closed->($mc);
 }
 
 # check the SASL stats, make sure they track things correctly

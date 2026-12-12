@@ -63,7 +63,7 @@ static void _logger_log_evictions(logentry *e, const entry_details *d, const voi
     item *it = (item *)entry;
     struct logentry_eviction *le = (struct logentry_eviction *) e->data;
 
-    le->exptime = (it->exptime > 0) ? (long long int)(it->exptime - current_time) : (long long int) -1;
+    le->exptime = (it->exptime > 0) ? (long long int)it->exptime - current_time : (long long int) -1;
     le->latime = current_time - it->time;
     le->it_flags = it->it_flags;
     le->nkey = it->nkey;
@@ -78,7 +78,7 @@ static void _logger_log_ext_write(logentry *e, const entry_details *d, const voi
     int ew_bucket = va_arg(ap, int);
 
     struct logentry_ext_write *le = (struct logentry_ext_write *) e->data;
-    le->exptime = (it->exptime > 0) ? (long long int)(it->exptime - current_time) : (long long int) -1;
+    le->exptime = (it->exptime > 0) ? (long long int)it->exptime - current_time : (long long int) -1;
     le->latime = current_time - it->time;
     le->it_flags = it->it_flags;
     le->nkey = it->nkey;
@@ -127,7 +127,7 @@ static void _logger_log_item_store(logentry *e, const entry_details *d, const vo
     le->nbytes = nbytes;
     le->clsid = clsid;
     if (ttl != 0) {
-        le->ttl = ttl - current_time;
+        le->ttl = (long long)ttl - current_time;
     } else {
         le->ttl = 0;
     }
@@ -157,6 +157,7 @@ static void _logger_log_conn_event(logentry *e, const entry_details *d, const vo
 
     struct logentry_conn_event *le = (struct logentry_conn_event *) e->data;
 
+    memset(&le->addr, 0, sizeof(le->addr));
     memcpy(&le->addr, addr, addrlen);
     le->sfd = sfd;
     le->transport = transport;
@@ -224,7 +225,7 @@ static int _logger_parse_ise(logentry *e, char *scratch) {
 
     uriencode(le->key, keybuf, le->nkey, KEY_MAX_URI_ENCODED_LENGTH);
     total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
-            "ts=%lld.%d gid=%llu type=item_store key=%s status=%s cmd=%s ttl=%u clsid=%u cfd=%d size=%d\n",
+            "ts=%lld.%d gid=%llu type=item_store key=%s status=%s cmd=%s ttl=%lld clsid=%u cfd=%d size=%d\n",
             (long long int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
             keybuf, status_map[le->status], cmd, le->ttl, le->clsid, le->sfd,
             le->nbytes > 0 ? le->nbytes - 2 : 0); // CLRF
@@ -275,8 +276,8 @@ static int _logger_parse_ide(logentry *e, char *scratch) {
         cmd = cmd_map[le->cmd];
 
     total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
-                     "ts=%d.%d gid=%llu type=deleted key=%s cmd=%s clsid=%u size=%d\n",
-                     (int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
+                     "ts=%lld.%d gid=%llu type=deleted key=%s cmd=%s clsid=%u size=%d\n",
+                     (long long int)e->tv.tv_sec, (int)e->tv.tv_usec, (unsigned long long) e->gid,
                      keybuf, cmd, le->clsid,
                      le->nbytes > 0 ? le->nbytes - 2 : 0); // CLRF
     return total;
@@ -466,7 +467,7 @@ static void _logger_log_proxy_errbe(logentry *e, const entry_details *d, const v
 
 static int _logger_parse_prx_errbe(logentry *e, char *scratch) {
     int total;
-    char rbuf[MAX_RBUF_READ * 3]; // x 3 for worst case URI encoding.
+    char rbuf[MAX_RBUF_READ * 3 + 1]; // x 3 for worst case URI encoding, and null
     struct logentry_proxy_errbe *le = (void *)e->data;
     char *data = le->data;
     char *errmsg = data;
@@ -479,7 +480,7 @@ static int _logger_parse_prx_errbe(logentry *e, char *scratch) {
     data += le->be_labellen;
     char *be_rbuf = data;
 
-    uriencode(be_rbuf, rbuf, le->be_rbuflen, MAX_RBUF_READ * 3);
+    uriencode(be_rbuf, rbuf, le->be_rbuflen, sizeof(rbuf));
     if (le->retry) {
         total = snprintf(scratch, LOGGER_PARSE_SCRATCH,
                 "ts=%lld.%d gid=%llu type=proxy_backend error=%.*s name=%.*s port=%.*s label=%.*s retry=%d\n",
@@ -847,10 +848,24 @@ static int logger_thread_poll_watchers(int force_poll, int watcher) {
         /* Early detection of a disconnect. Otherwise we have to wait until
          * the next write
          */
+        if (watchers_pollfds[nfd].revents & (POLLHUP|POLLERR)) {
+            L_DEBUG("LOGGER: watcher connection closed or errored\n");
+            logger_thread_close_watcher(w);
+            nfd++;
+            continue;
+        }
         if (watchers_pollfds[nfd].revents & POLLIN) {
             char buf[1];
             int res = ((conn*)w->c)->read(w->c, buf, 1);
-            if (res == 0 || (res == -1 && (errno != EAGAIN && errno != EWOULDBLOCK))) {
+            if (res == 0 && !w->read_closed) {
+                const char *msg = "watcher_conn_read_closed=1\n";
+                char *tmp = (char *) bipbuf_request(w->buf, strlen(msg));
+                if (tmp) {
+                    memcpy(tmp, msg, strlen(msg));
+                    bipbuf_push(w->buf, strlen(msg));
+                    w->read_closed = true;
+                }
+            } else if (res == -1 && (errno != EAGAIN && errno != EWOULDBLOCK)) {
                 L_DEBUG("LOGGER: watcher closed remotely\n");
                 logger_thread_close_watcher(w);
                 nfd++;
@@ -858,10 +873,7 @@ static int logger_thread_poll_watchers(int force_poll, int watcher) {
             }
         }
         if ((data = bipbuf_peek_all(w->buf, &data_size)) != NULL) {
-            if (watchers_pollfds[nfd].revents & (POLLHUP|POLLERR)) {
-                L_DEBUG("LOGGER: watcher closed during poll() call\n");
-                logger_thread_close_watcher(w);
-            } else if (watchers_pollfds[nfd].revents & POLLOUT) {
+            if (watchers_pollfds[nfd].revents & POLLOUT) {
                 int total = 0;
 
                 /* We can write a bit. */
@@ -925,7 +937,7 @@ static void *logger_thread(void *arg) {
 
         /* Call function to iterate each logger. */
         pthread_mutex_lock(&logger_stack_lock);
-        if (watcher_count == 0) {
+        if (watcher_count == 0 && do_run_logger_thread) {
             // Not bothering to loop on the condition here since it's fine to
             // walk through with zero watchers.
             pthread_cond_wait(&logger_stack_cond, &logger_stack_lock);
@@ -972,8 +984,6 @@ static int start_logger_thread(void) {
 }
 
 static int stop_logger_thread(void) {
-    // Guarantees that the logger thread is waiting on 'logger_stack_cond'
-    // before we signal it.
     pthread_mutex_lock(&logger_stack_lock);
     do_run_logger_thread = 0;
     pthread_cond_signal(&logger_stack_cond);
@@ -1075,8 +1085,9 @@ enum logger_ret_type logger_log(logger *l, const enum log_entry_type event, cons
 
 #ifdef NEED_ALIGN
     /* Need to ensure *next* request is aligned. */
-    if (sizeof(logentry) + e->size % 8 != 0) {
-        e->pad = 8 - (sizeof(logentry) + e->size % 8);
+    const size_t remainder = (sizeof(logentry) + e->size) % 8;
+    if (remainder != 0) {
+        e->pad = 8 - remainder;
     }
 #endif
 

@@ -228,7 +228,7 @@ static void _setup_backend(mcp_backend_t *be) {
         // assign the initial events to the backend, so we don't have to
         // constantly check if they were initialized yet elsewhere.
         // note these events will not fire until event_add() is called.
-        int status = mcmc_connect(bec->client, be->name, be->port, bec->connect_flags);
+        int status = mcmc_connect_ex(bec->client, be->source[0] ? be->source : NULL, be->name, be->port, bec->connect_flags);
         event_callback_fn _beconn_handler = &proxy_beconn_handler;
         event_callback_fn _backend_handler = &proxy_backend_handler;
         if (be->tunables.use_tls) {
@@ -751,7 +751,7 @@ static int proxy_backend_drive_machine(struct mcp_backendconn_s *be) {
 }
 
 static void _backend_reconnect(struct mcp_backendconn_s *be) {
-    int status = mcmc_connect(be->client, be->be_parent->name, be->be_parent->port, be->connect_flags);
+    int status = mcmc_connect_ex(be->client, be->be_parent->source[0] ? be->be_parent->source : NULL, be->be_parent->name, be->be_parent->port, be->connect_flags);
     if (status == MCMC_CONNECTED) {
         // TODO (v2): unexpected but lets let it be here.
         be->connecting = false;
@@ -1087,7 +1087,6 @@ static int _flush_pending_tls_write(struct mcp_backendconn_s *be) {
 static void proxy_bevalidate_tls_handler(const int fd, const short which, void *arg) {
     assert(arg != NULL);
     struct mcp_backendconn_s *be = arg;
-    int flags = EV_TIMEOUT;
     struct timeval tmp_time = be->tunables.read;
 
     if (which & EV_TIMEOUT) {
@@ -1146,7 +1145,7 @@ static void proxy_bevalidate_tls_handler(const int fd, const short which, void *
             _reset_bad_backend(be, P_BE_FAIL_WRITING);
             return;
         }
-        if (flags & EV_WRITE) {
+        if (res & EV_WRITE) {
             _start_write_event(be);
         }
         if (be->pending_read) {

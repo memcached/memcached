@@ -13,6 +13,9 @@ use Cwd;
 my $builddir = getcwd;
 
 my @unixsockets = ();
+my @daemons = ();
+my %daemons_stopping = ();
+$SIG{PIPE} = sub { die "SIGPIPE: memcached lost connection\n" };
 
 @EXPORT = qw(new_memcached sleep
              mem_get_is mem_gets mem_gets_is mem_stats mem_move_time
@@ -26,6 +29,7 @@ use constant SRV_KEY => "server_key.pem";
 use constant CLIENT_CRT => "client_crt.pem";
 use constant CLIENT_KEY => "client_key.pem";
 use constant CA_CRT => "cacert.pem";
+use constant VALGRIND_ERR => 99;
 
 my $testdir = $builddir . "/t/";
 my $client_crt = $testdir. CLIENT_CRT;
@@ -350,7 +354,7 @@ sub new_memcached {
 
         unless ($childpid) {
             my $valgrind = "";
-            my $valgrind_args = "--quiet --error-exitcode=1 --exit-on-first-error=yes";
+            my $valgrind_args = "--quiet --error-exitcode=" . VALGRIND_ERR . " --exit-on-first-error=yes --fair-sched=yes";
             if ($ENV{VALGRIND_ARGS}) {
                 $valgrind_args = $ENV{VALGRIND_ARGS};
             }
@@ -360,10 +364,11 @@ sub new_memcached {
                 $valgrind .= " $ENV{VALGRIND_EXTRA_ARGS}";
             }
             my $cmd = "$builddir/timedrun 600 $valgrind $exe $args";
-            #print STDERR "RUN: $cmd\n\n";
+            print STDERR "RUN: $cmd\n\n" if $ENV{T_MEMD_PRINT_CMD};
             exec $cmd;
             exit; # never gets here.
         }
+        push(@daemons, $childpid);
     }
 
     # unix domain sockets
@@ -419,9 +424,29 @@ sub new_memcached {
 }
 
 END {
+    my $exit = $?; # save error from waitpid changing it
+    for my $pid (@daemons) {
+        my $res = waitpid($pid, WNOHANG);
+        if ($res == 0) {
+            kill 'INT', $pid unless $daemons_stopping{$pid};
+            $res = waitpid($pid, 0);
+        }
+        next if $res != $pid;
+        # timedrun cuddles the exit code; extract original.
+        my $code = $? >> 8;
+        if ($code == VALGRIND_ERR) {
+            print STDERR "$0: valgrind produced errors\n";
+            $exit ||= 1;
+        } elsif ($code >= 128) {
+            print STDERR "$0: memcached exited with signal: " . ($code - 128) . "\n";
+            $exit ||= 1;
+        }
+    }
     for (@unixsockets) {
         unlink $_;
     }
+    # restore with potentially amended error.
+    $? = $exit;
 }
 
 ############################################################################
@@ -435,7 +460,8 @@ sub new {
 sub DESTROY {
     my $self = shift;
     if ($self->{pid}) {
-        kill 2, $self->{pid};
+        kill 2, $self->{pid} unless $daemons_stopping{$self->{pid}};
+        $daemons_stopping{$self->{pid}} = 1;
     } else {
         print STDERR "WANT TO ISSUE KILL: 2\n";
     }
@@ -445,6 +471,7 @@ sub stop {
     my $self = shift;
     if ($self->{pid}) {
         kill 15, $self->{pid};
+        $daemons_stopping{$self->{pid}} = 1;
     } else {
         print STDERR "WANT TO ISSUE KILL: 15\n";
     }
@@ -454,6 +481,7 @@ sub graceful_stop {
     my $self = shift;
     if ($self->{pid}) {
         kill 'SIGUSR1', $self->{pid};
+        $daemons_stopping{$self->{pid}} = 1;
     } else {
         print STDERR "WANT TO ISSUE KILL: SIGUSR1\n";
     }

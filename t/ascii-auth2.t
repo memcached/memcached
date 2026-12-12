@@ -2,7 +2,7 @@
 # Testing for single-line authfiles with no newline at the end.
 
 use strict;
-use Test::More tests => 4;
+use Test::More tests => 5;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use MemcachedTest;
@@ -13,6 +13,8 @@ my $sock = $server->sock;
 # Fail to authenticate.
 print $sock "set foo 0 0 7\r\nfoo bab\r\n";
 like(scalar <$sock>, qr/CLIENT_ERROR/, "failed to authenticate");
+is(scalar <$sock>, undef, "auth error closed connection");
+$sock = $server->new_sock;
 
 # Try for real.
 print $sock "set foo 0 0 7\r\nfoo bar\r\n";

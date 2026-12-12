@@ -1560,6 +1560,7 @@ static inline int _mcp_mut_run_total(struct mcp_mut_run *run, struct mcp_mut_par
 
 static inline int _mcp_mut_run_assemble(struct mcp_mut_run *run, struct mcp_mut_part *parts) {
     struct mcp_mutator *mut = run->mut;
+    char *pos_start = run->d_pos;
     // assemble final req/res
     for (int x = 0; x < mut->scount; x++) {
         struct mcp_mut_step *s = &mut->steps[x];
@@ -1575,8 +1576,15 @@ static inline int _mcp_mut_run_assemble(struct mcp_mut_run *run, struct mcp_mut_
     // TODO: any cases where we need to check if the final char is a space or
     // not?
     // add the \r\n after all steps
-    *(run->d_pos-1) = '\r';
-    *(run->d_pos) = '\n';
+    if (run->d_pos == pos_start) {
+        // Empty run.
+        *(run->d_pos) = '\r';
+        run->d_pos++;
+        *(run->d_pos) = '\n';
+    } else {
+        *(run->d_pos-1) = '\r';
+        *(run->d_pos) = '\n';
+    }
     run->d_pos++;
 
     return 0;

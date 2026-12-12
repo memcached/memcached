@@ -19,10 +19,17 @@ use IO::Socket::INET;
 use URI::Escape;
 
 my $addr = shift;
+my $use_tls = $addr =~ s/^tls://;
 my $mode = shift || "display";
 my ($from, $to);
 my $limit;
 my $unescape = 0;
+
+if ($use_tls) {
+    eval {
+        require IO::Socket::SSL; 1;
+    } or die "tls: needs IO::Socket::SSL: $@";
+}
 
 if ($mode eq "display") {
     undef $mode if @ARGV;
@@ -67,7 +74,7 @@ if ($mode eq "display") {
 undef $mode if @ARGV;
 
 die
-    "Usage: memcached-tool <host[:port] | /path/to/socket> [mode]\n
+    "Usage: memcached-tool <host[:port] | [tls:]host[:port] | /path/to/socket> [mode]\n
        memcached-tool 10.0.0.5:11211 display           # shows slabs
        memcached-tool 10.0.0.5:11211                   # same.  (default is display)
        memcached-tool 10.0.0.5:11211 stats             # shows general stats
@@ -94,10 +101,18 @@ sub server_connect {
     else {
         $addr .= ':11211' unless $addr =~ /:\d+$/;
 
-        $sock = IO::Socket::INET->new(
-            PeerAddr => $addr,
-            Proto    => 'tcp',
-        );
+        if ($use_tls) {
+            $sock = IO::Socket::SSL->new(
+                PeerAddr => $addr,
+                Proto    => 'tcp',
+                SSL_verify_mode => IO::Socket::SSL->SSL_VERIFY_NONE,
+            );
+        } else {
+            $sock = IO::Socket::INET->new(
+                PeerAddr => $addr,
+                Proto    => 'tcp',
+            );
+        }
     }
     die "Couldn't connect to $addr\n" unless $sock;
     return $sock;
@@ -147,7 +162,7 @@ if ($mode eq 'dump') {
             my $flags = $2;
             my $len = $3;
             my $val;
-            read $sock, $val, $len;
+            $sock->read($val, $len);
             print "add $k $flags $keyexp{$k} $len\r\n$val\r\n";
             # get the END
             $_ = <$sock>;
@@ -268,8 +283,8 @@ foreach my $n (1..$max) {
         sprintf("%.1fK", $it->{chunk_size} / 1024.0);
     my $full = $it->{used_chunks} == $it->{total_chunks} ? "yes" : " no";
     printf("%3d %8s %9ds %7d %7d %7s %8d %8d %4d\n",
-           $n, $size, $it->{age}, $it->{total_pages},
-           $it->{number}, $full, $it->{evicted},
-           $it->{evicted_time}, $it->{outofmemory});
+        $n, $size, $it->{age}, $it->{total_pages},
+        $it->{number}, $full, $it->{evicted},
+        $it->{evicted_time}, $it->{outofmemory});
 }
 

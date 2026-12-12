@@ -395,6 +395,18 @@ static int mcplib_backend(lua_State *L) {
             return 0;
         }
 
+        if (lua_getfield(L, 1, "source") != LUA_TNIL) {
+            size_t slen = 0;
+            const char *source = luaL_checklstring(L, -1, &slen);
+            if (slen > MAX_NAMELEN-1) {
+                proxy_lua_error(L, "backend source too long");
+                return 0;
+            }
+            memcpy(be->source, source, slen);
+            be->source[slen] = '\0';
+        }
+        lua_pop(L, 1);
+
         if (lua_getfield(L, 1, "tcpkeepalive") != LUA_TNIL) {
             be->tunables.tcp_keepalive = lua_toboolean(L, -1);
         }
@@ -569,6 +581,7 @@ static mcp_backend_wrap_t *_mcplib_backend_checkcache(lua_State *L, mcp_backend_
         mcp_backend_wrap_t *be_orig = luaL_checkudata(L, -1, "mcp.backendwrap");
         if (strncmp(be_orig->be->name, bel->name, MAX_NAMELEN) == 0
                 && strncmp(be_orig->be->port, bel->port, MAX_PORTLEN) == 0
+                && strncmp(be_orig->be->source, bel->source, MAX_NAMELEN) == 0
                 && be_orig->be->conncount == bel->conncount
                 && memcmp(&be_orig->be->tunables, &bel->tunables, sizeof(bel->tunables)) == 0
                 && memcmp(&be_orig->be->logging, &bel->logging, sizeof(bel->logging)) == 0) {
@@ -603,6 +616,7 @@ static mcp_backend_wrap_t *_mcplib_make_backendconn(lua_State *L, mcp_backend_la
 
     strncpy(be->name, bel->name, MAX_NAMELEN+1);
     strncpy(be->port, bel->port, MAX_PORTLEN+1);
+    strncpy(be->source, bel->source, MAX_NAMELEN+1);
     strncpy(be->label, bel->label, MAX_LABELLEN+1);
     memcpy(&be->tunables, &bel->tunables, sizeof(bel->tunables));
     memcpy(&be->logging, &bel->logging, sizeof(bel->logging));
@@ -646,11 +660,9 @@ static mcp_backend_wrap_t *_mcplib_make_backendconn(lua_State *L, mcp_backend_la
         // set 100% of the time and I don't want to introduce a crash right now,
         // so I'm writing this overly long comment. :)
         int flags = MCMC_OPTION_NONBLOCK;
-        STAT_L(ctx);
-        if (ctx->tunables.tcp_keepalive) {
+        if (bel->tunables.tcp_keepalive) {
             flags |= MCMC_OPTION_TCP_KEEPALIVE;
         }
-        STAT_UL(ctx);
         bec->connect_flags = flags;
 
         // FIXME: remove ifdef via an initialized checker? or
@@ -945,7 +957,7 @@ static int mcplib_pool(lua_State *L) {
             len = MAX_LABELLEN-1;
         }
         memcpy(p->beprefix, bepfx, len);
-        p->beprefix[len+1] = '\0';
+        p->beprefix[len] = '\0';
         lua_pop(L, 1); // pop beprefix string.
     } else {
         lua_pop(L, 1); // pop the nil.

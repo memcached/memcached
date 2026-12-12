@@ -353,6 +353,13 @@ bool mc_tokto32(mcp_parser_t *pr, int token, int32_t *val) {
     return true;
 }
 
+bool mc_tokto64(mcp_parser_t *pr, int token, int64_t *val) {
+    if (mcmc_token_get_64(pr->request, &pr->tok, token, val) != MCMC_OK) {
+        return false;
+    }
+    return true;
+}
+
 bool mc_toktod(mcp_parser_t *pr, int token, double *val) {
     char buffer[32];
     int len = 0;
@@ -411,8 +418,8 @@ static void pout_errstring(mc_resp *resp, const char *str) {
 }
 
 bool mc_parse_exptime(mc_resp *resp, mcp_parser_t *pr, int token, rel_time_t *exptime) {
-    int32_t exptime_int = 0;
-    if (mcmc_token_get_32(pr->request, &pr->tok, token, &exptime_int) != MCMC_OK) {
+    int64_t exptime_int = 0;
+    if (mcmc_token_get_64(pr->request, &pr->tok, token, &exptime_int) != MCMC_OK) {
         pout_string(resp, "CLIENT_ERROR invalid exptime argument");
         return false;
     }
@@ -466,7 +473,7 @@ static int _meta_flag_preparse(mcp_parser_t *pr, const size_t start,
         struct _meta_flags *of, char *binkey, char **errstr) {
     unsigned int i;
     size_t ret;
-    int32_t tmp_int;
+    int64_t tmp_int;
     uint8_t seen[127] = {0};
     of->key = MCP_PARSER_KEY(pr);
     of->key_len = pr->klen;
@@ -512,7 +519,7 @@ static int _meta_flag_preparse(mcp_parser_t *pr, const size_t start,
             case 'N':
                 of->locked = 1;
                 of->vivify = 1;
-                if (mcmc_token_get_flag_arg_32(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
+                if (mcmc_token_get_flag_arg_64(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
                     of->autoviv_exptime = realtime(EXPTIME_TO_POSITIVE_TIME(tmp_int));
                 } else {
                     *errstr = "CLIENT_ERROR bad token in command line format";
@@ -521,7 +528,7 @@ static int _meta_flag_preparse(mcp_parser_t *pr, const size_t start,
                 break;
             case 'T':
                 of->locked = 1;
-                if (mcmc_token_get_flag_arg_32(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
+                if (mcmc_token_get_flag_arg_64(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
                     of->exptime = realtime(EXPTIME_TO_POSITIVE_TIME(tmp_int));
                     of->new_ttl = true;
                 } else {
@@ -531,7 +538,7 @@ static int _meta_flag_preparse(mcp_parser_t *pr, const size_t start,
                 break;
             case 'R':
                 of->locked = 1;
-                if (mcmc_token_get_flag_arg_32(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
+                if (mcmc_token_get_flag_arg_64(pr->request, &pr->tok, i, &tmp_int) == MCMC_OK) {
                     of->recache_time = realtime(EXPTIME_TO_POSITIVE_TIME(tmp_int));
                 } else {
                     *errstr = "CLIENT_ERROR bad token in command line format";
@@ -742,7 +749,7 @@ item *process_update_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *re
     const char *key = MCP_PARSER_KEY(pr);
     size_t nkey = pr->klen;
     client_flags_t flags;
-    int32_t exptime_int = 0;
+    int64_t exptime_int = 0;
     rel_time_t exptime = 0;
     uint64_t req_cas_id = 0;
     item *it;
@@ -755,7 +762,7 @@ item *process_update_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *re
     }
 
     if (! (safe_strtoflags(&pr->request[pr->tok.tokens[2]], &flags)
-           && safe_strtol(&pr->request[pr->tok.tokens[3]], &exptime_int))) {
+           && safe_strtoll(&pr->request[pr->tok.tokens[3]], &exptime_int))) {
         pout_string(resp, "CLIENT_ERROR bad command line format");
         return NULL;
     }
@@ -794,7 +801,7 @@ item *process_update_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *re
             pthread_mutex_unlock(&t->stats.mutex);
         }
         LOGGER_LOG(t->l, LOG_MUTATIONS, LOGGER_ITEM_STORE,
-                NULL, status, comm, key, nkey, 0, 0, t->cur_sfd);
+                NULL, status, comm, key, nkey, 0, 0, 0, t->cur_sfd);
 
         /* Avoid stale data persisting in cache because we failed alloc.
          * Unacceptable for SET. Anywhere else too? */
@@ -945,7 +952,7 @@ void process_delete_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
 void process_touch_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
     const char *key = MCP_PARSER_KEY(pr);
     size_t nkey = pr->klen;
-    int32_t exptime_int = 0;
+    int64_t exptime_int = 0;
     rel_time_t exptime = 0;
     item *it;
 
@@ -956,7 +963,7 @@ void process_touch_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
         return;
     }
 
-    if (mcmc_token_get_32(pr->request, &pr->tok, 2, &exptime_int) != MCMC_OK) {
+    if (mcmc_token_get_64(pr->request, &pr->tok, 2, &exptime_int) != MCMC_OK) {
         pout_string(resp, "CLIENT_ERROR invalid exptime argument");
         return;
     }
@@ -1291,7 +1298,7 @@ error:
 }
 
 item *process_mset_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp,
-        uint64_t *cas_in, bool *has_cas_in, short *comm) {
+        uint64_t *cas_in, bool *has_cas_in, int *comm) {
     char binkey[KEY_MAX_LENGTH]; // if we decode a binary key, put it here.
     item *it;
     *comm = NREAD_SET;
@@ -1380,7 +1387,7 @@ item *process_mset_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp
         }
         // FIXME: LOGGER_LOG specific to mset, include options.
         LOGGER_LOG(t->l, LOG_MUTATIONS, LOGGER_ITEM_STORE,
-                NULL, status, comm, key, nkey, 0, t->cur_sfd);
+                NULL, status, *comm, key, nkey, 0, 0, 0, t->cur_sfd);
 
         /* Avoid stale data persisting in cache because we failed alloc. */
         // NOTE: only if SET mode?
@@ -1428,7 +1435,7 @@ error:
 void process_mset_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp) {
     bool has_cas_in = false;
     uint64_t cas_in = 0;
-    short comm = 0;
+    int comm = 0;
     item *it = process_mset_cmd_start(t, pr, resp, &cas_in, &has_cas_in, &comm);
     char *errstr = "CLIENT_ERROR bad command line format";
 

@@ -103,6 +103,7 @@ int process_request(mcp_parser_t *pr, const char *command, size_t cmdlen);
 int mc_prcmp(mcp_parser_t *pr, int token, const char *s);
 bool mc_toktou32(mcp_parser_t *pr, int token, uint32_t *val);
 bool mc_tokto32(mcp_parser_t *pr, int token, int32_t *val);
+bool mc_tokto64(mcp_parser_t *pr, int token, int64_t *val);
 bool mc_toktod(mcp_parser_t *pr, int token, double *val);
 bool mc_parse_exptime(mc_resp *resp, mcp_parser_t *pr, int token, rel_time_t *exptime);
 
@@ -116,7 +117,7 @@ void process_touch_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp);
 
 void process_mget_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp, parser_storage_get_cb storage_cb);
 item *process_mset_cmd_start(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp,
-        uint64_t *cas_in, bool *has_cas_in, short *comm);
+        uint64_t *cas_in, bool *has_cas_in, int *comm);
 void process_mset_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp);
 void process_mdelete_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp);
 void process_marithmetic_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp);

@@ -349,6 +349,8 @@ int try_read_command_asciiauth(conn *c) {
         c->thread->stats.auth_cmds++;
         c->thread->stats.auth_errors++;
         pthread_mutex_unlock(&c->thread->stats.mutex);
+        conn_set_state(c, conn_mwrite);
+        c->close_after_write = true;
     }
 
     return 1;
@@ -412,9 +414,11 @@ static void process_get_command_err(conn *c, const char *errstr) {
     // Use passed in error or rescue the last error while processing.
     char wbuf[WRITE_BUFFER_SIZE];
     if (errstr) {
-        memcpy(wbuf, errstr, strlen(errstr));
+        memcpy(wbuf, errstr, strlen(errstr)+1);
     } else {
-        size_t l = c->resp->iov[0].iov_len;
+        struct iovec *iov = c->resp->iov;
+        size_t l = iov->iov_len - 2;
+        assert(iov->iov_len > 2);
         memcpy(wbuf, c->resp->wbuf, l);
         wbuf[l] = '\0';
     }
@@ -434,8 +438,8 @@ static void process_get_command(conn *c, LIBEVENT_THREAD *t, mcp_parser_t *pr, p
     rel_time_t exptime = 0;
 
     if (should_touch) {
-        int32_t exptime_int = 0;
-        if (!mc_tokto32(pr, 1, &exptime_int)) {
+        int64_t exptime_int = 0;
+        if (!mc_tokto64(pr, 1, &exptime_int)) {
             out_string(c, "CLIENT_ERROR invalid exptime argument");
             return;
         }
@@ -690,7 +694,7 @@ static void process_meta_command(conn *c, mcp_parser_t *pr) {
 static void process_mset_command(conn *c, mcp_parser_t *pr, mc_resp *resp) {
     bool has_cas_in = false;
     uint64_t cas_in = 0;
-    short comm = 0;
+    int comm = 0;
     item *it;
     char *errstr = "CLIENT_ERROR bad command line format";
     c->item = it = process_mset_cmd_start(c->thread, pr, resp, &cas_in, &has_cas_in, &comm);
@@ -1174,7 +1178,7 @@ static void process_extstore_command(conn *c, mcp_parser_t *pr) {
 }
 #endif
 static void process_flush_all_command(conn *c, mcp_parser_t *pr) {
-    int32_t exptime = 0;
+    int64_t exptime = 0;
     rel_time_t new_oldest = 0;
 
     pthread_mutex_lock(&c->thread->stats.mutex);
@@ -1188,7 +1192,7 @@ static void process_flush_all_command(conn *c, mcp_parser_t *pr) {
     }
 
     if (pr->tok.ntokens != (c->resp->noreply ? 2 : 1)) {
-        if (!mc_tokto32(pr, 1, &exptime)) {
+        if (!mc_tokto64(pr, 1, &exptime)) {
             out_string(c, "CLIENT_ERROR invalid exptime argument");
             return;
         }

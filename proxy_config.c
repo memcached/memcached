@@ -241,6 +241,7 @@ static void proxy_config_reload(proxy_ctx_t *ctx) {
         // Failed to load. log and wait for a retry.
         STAT_INCR(ctx, config_reload_fails, 1);
         LOGGER_LOG(NULL, LOG_PROXYEVENTS, LOGGER_PROXY_CONFIG, NULL, "failed");
+        lua_settop(L, 0); // Clear any errors on stack
         return;
     }
 
@@ -269,6 +270,7 @@ static void proxy_config_reload(proxy_ctx_t *ctx) {
         if (ctx->worker_failed) {
             STAT_INCR(ctx, config_reload_fails, 1);
             LOGGER_LOG(NULL, LOG_PROXYEVENTS, LOGGER_PROXY_CONFIG, NULL, "failed");
+            lua_pop(L, 1); // drop config pools return value
             return;
         }
     }
@@ -293,16 +295,16 @@ static void proxy_run_crons(proxy_ctx_t *ctx) {
     assert(ctx->cron_ref);
     struct timespec now;
 
-    // Fetch the cron table. Created on startup so must exist.
-    lua_rawgeti(L, LUA_REGISTRYINDEX, ctx->cron_ref);
-
     clock_gettime(CLOCK_REALTIME, &now);
     if (ctx->cron_next <= now.tv_sec) {
-        ctx->cron_next = INT_MAX;
+        ctx->cron_next = CRON_NONE;
     } else {
         // no crons ready.
         return;
     }
+
+    // Fetch the cron table. Created on startup so must exist.
+    lua_rawgeti(L, LUA_REGISTRYINDEX, ctx->cron_ref);
 
     // Loop the cron entries.
     lua_pushnil(L);
@@ -434,6 +436,7 @@ static int proxy_init_startfiles(proxy_ctx_t *ctx, const char *files) {
         struct _mcp_luafile *db = calloc(sizeof(struct _mcp_luafile), 1);
         if (db == NULL) {
             fprintf(stderr, "ERROR: failed to allocate memory for parsing proxy_startfile\n");
+            free(flist);
             return -1;
         }
         db->size = MCP_LUAFILE_SIZE;
@@ -441,6 +444,10 @@ static int proxy_init_startfiles(proxy_ctx_t *ctx, const char *files) {
         db->fname = strdup(p);
         if (db->buf == NULL || db->fname == NULL) {
             fprintf(stderr, "ERROR: failed to allocate memory while parsing proxy_startfile\n");
+            free(flist);
+            free(db->buf);
+            free(db->fname);
+            free(db);
             return -1;
         }
 
@@ -492,7 +499,7 @@ static int proxy_load_files(proxy_ctx_t *ctx) {
         res = _run_pcall(L, 0, LUA_MULTRET);
         if (res != LUA_OK) {
             fprintf(stderr, "ERROR: Failed to load data into lua config state: %s\n", lua_tostring(L, -1));
-            exit(EXIT_FAILURE);
+            return -1;
         }
 
         db = db->next;
@@ -515,18 +522,21 @@ int proxy_load_config(void *arg) {
 
     // load each of the data files in order.
     res = proxy_load_files(ctx);
+    if (res != 0) {
+        return res;
+    }
 
     // call the mcp_config_pools function to get the central backends.
     lua_getglobal(L, "mcp_config_pools");
 
     if (lua_isnil(L, -1)) {
         fprintf(stderr, "ERROR: Configuration file missing 'mcp_config_pools' function\n");
-        exit(EXIT_FAILURE);
+        return -1;
     }
     lua_pushnil(L); // no "old" config yet.
     if (_run_pcall(L, 1, 1) != LUA_OK) {
         fprintf(stderr, "ERROR: Failed to execute mcp_config_pools: %s\n", lua_tostring(L, -1));
-        exit(EXIT_FAILURE);
+        return -1;
     }
 
     // result is our main config.

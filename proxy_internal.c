@@ -132,6 +132,11 @@ static int proxy_storage_get(LIBEVENT_THREAD *t, item *it, mc_resp *resp) {
     return _proxy_storage_get(t, it, resp, PROXY_STORAGE_GET);
 }
 
+#else
+#define proxy_storage_get NULL
+#define proxy_storage_mg NULL
+#endif // EXTSTORE
+
 static void proxy_get_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp, bool return_cas, bool should_touch) {
     rel_time_t exptime = 0;
     if (should_touch) {
@@ -145,8 +150,6 @@ static void proxy_get_cmd(LIBEVENT_THREAD *t, mcp_parser_t *pr, mc_resp *resp, b
         resp_add_iov(resp, "END\r\n", 5);
     }
 }
-
-#endif // EXTSTORE
 
 /*** Lua and internal handler ***/
 

@@ -153,7 +153,7 @@ memcached_debug_dtrace.o: $(memcached_debug_OBJECTS)
 
 SUBDIRS = doc
 DIST_DIRS = scripts
-EXTRA_DIST = doc scripts t memcached.spec memcached_dtrace.d version.m4 README.md LICENSE.bipbuffer
+EXTRA_DIST = doc scripts t memcached.spec memcached_dtrace.d m4/version.m4 README.md LICENSE.bipbuffer
 EXTRA_DIST += vendor/Makefile vendor/lua/doc/* vendor/lua/Makefile vendor/lua/README parallel.mk
 EXTRA_DIST += vendor/lua/src/*.c vendor/lua/src/*.h vendor/lua/src/Makefile
 EXTRA_DIST += vendor/mcmc/LICENSE vendor/mcmc/Makefile vendor/mcmc/README.md vendor/mcmc/*.c vendor/mcmc/*.h
@@ -182,6 +182,15 @@ test_basic_tls:
 	  echo "Set SSL_TEST=1 to enable TLS tests"; \
 	fi
 endif
+
+FAKETIME_CMD = faketime -m -f --exclude-monotonic +16y
+
+test_2038: memcached-debug sizes testapp
+	@if ! $(FAKETIME_CMD) perl -e 'exit(time() < 2**31)'; then \
+	  echo "faketime didn't move clock past 2038, is faketime installed?"; \
+	  exit 1; \
+	fi
+	$(FAKETIME_CMD) $(MAKE) test
 
 test:	memcached-debug sizes testapp
 	$(builddir)/sizes

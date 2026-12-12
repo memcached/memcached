@@ -157,7 +157,9 @@ void pause_threads(enum pause_thread_types type) {
 
     switch (type) {
         case PAUSE_ALL_THREADS:
-            slab_maintenance_pause(settings.slab_rebal);
+            if (settings.slab_reassign) {
+                slab_maintenance_pause(settings.slab_rebal);
+            }
             lru_maintainer_pause();
             lru_crawler_pause();
 #ifdef EXTSTORE
@@ -169,7 +171,9 @@ void pause_threads(enum pause_thread_types type) {
             pthread_mutex_lock(&worker_hang_lock);
             break;
         case RESUME_ALL_THREADS:
-            slab_maintenance_resume(settings.slab_rebal);
+            if (settings.slab_reassign) {
+                slab_maintenance_resume(settings.slab_rebal);
+            }
             lru_maintainer_resume();
             lru_crawler_resume();
 #ifdef EXTSTORE
