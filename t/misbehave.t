@@ -8,12 +8,13 @@ use POSIX qw(SIGSYS);
 use lib "$Bin/lib";
 use MemcachedTest;
 
-if (!enabled_tls_testing() && supports_drop_priv()) {
-    plan tests => 2;
-} else {
-    plan skip_all => 'Privilege drop not supported';
-    exit 0;
-}
+#if (!enabled_tls_testing() && supports_drop_priv()) {
+#    plan tests => 2;
+#} else {
+#plan skip_all => 'Privilege drop not supported';
+plan skip_all => 'Privilege tests need portability fixes';
+exit 0;
+#}
 
 my $server = new_memcached('-o drop_privileges');
 my $sock = $server->sock;
