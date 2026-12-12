@@ -187,7 +187,7 @@ test:	memcached-debug sizes testapp
 	$(builddir)/sizes
 	$(builddir)/testapp
 if ENABLE_TLS
-	@if [ "$(SSL_TEST)" = "1" ]; then \
+	@if [ -z "$(SSL_TEST)" ]; then \
           $(MAKE) SSL_TEST=1 test_basic_tls; \
 	fi
 endif
