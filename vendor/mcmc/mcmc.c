@@ -1,6 +1,8 @@
 #include <stdlib.h>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <netdb.h>
 #include <unistd.h>
 #include <fcntl.h>
@@ -761,7 +763,7 @@ int mcmc_token_get_flag_idx(const char *l, mcmc_tokenizer_t *t, char flag) {
 // r->reslen + r->vlen_read is the bytes consumed from the buffer read.
 // Caller manages how to retry if MCMC_WANT_READ or an error happens.
 int mcmc_parse_buf(const char *buf, size_t read, mcmc_resp_t *r) {
-    char *el;
+    const char *el;
 
     memset(r, 0, sizeof(*r));
     el = memchr(buf, '\n', read);
@@ -824,7 +826,7 @@ int mcmc_check_nonblock_connect(void *c, int *err) {
 // connect_bind_tcp()
 // ^ fill an internal struct from the stack and call into this central
 // connect?
-int mcmc_connect(void *c, char *host, char *port, int options) {
+int mcmc_connect_ex(void *c, char *source, char *host, char *port, int options) {
     mcmc_ctx_t *ctx = (mcmc_ctx_t *)c;
 
     int s;
@@ -855,10 +857,13 @@ int mcmc_connect(void *c, char *host, char *port, int options) {
     }
 
     for (next = ai; next != NULL; next = next->ai_next) {
+        int flags = 1;
         sock = socket(next->ai_family, next->ai_socktype,
                 next->ai_protocol);
         if (sock == -1)
             continue;
+
+        setsockopt(sock, IPPROTO_TCP, TCP_NODELAY, &flags, sizeof(flags));
 
         if (options & MCMC_OPTION_TCP_KEEPALIVE) {
             int optval = 1;
@@ -867,6 +872,38 @@ int mcmc_connect(void *c, char *host, char *port, int options) {
                 close(sock);
                 goto end;
             }
+        }
+
+        if (source != NULL) {
+            int optval = 1;
+            struct addrinfo source_hints;
+            struct addrinfo *sai = NULL;
+
+            memset(&source_hints, 0, sizeof(source_hints));
+            source_hints.ai_family = next->ai_family;
+            source_hints.ai_socktype = SOCK_STREAM;
+            source_hints.ai_flags = AI_NUMERICHOST;
+
+            s = getaddrinfo(source, NULL, &source_hints, &sai);
+            if (s != 0) {
+                ctx->gai_status = s;
+                res = MCMC_ERR;
+                close(sock);
+                goto end;
+            }
+
+#ifdef IP_BIND_ADDRESS_NO_PORT
+            // If available, choose the port at connect time instead of bind.
+            setsockopt(sock, IPPROTO_IP, IP_BIND_ADDRESS_NO_PORT, &optval, sizeof(optval));
+#endif
+
+            if (bind(sock, sai->ai_addr, sai->ai_addrlen) < 0) {
+                freeaddrinfo(sai);
+                res = MCMC_ERR;
+                close(sock);
+                goto end;
+            }
+            freeaddrinfo(sai);
         }
 
         if (options & MCMC_OPTION_NONBLOCK) {
@@ -891,7 +928,6 @@ int mcmc_connect(void *c, char *host, char *port, int options) {
 
             break;
         } else {
-            // TODO: BIND local port.
             if (connect(sock, next->ai_addr, next->ai_addrlen) != -1)
                 break;
         }

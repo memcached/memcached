@@ -48,7 +48,7 @@ static void show_response_buffer(void *c, char *rbuf, size_t bufsize) {
             toread -= read;
         } while (toread > 0);
     } else {
-        val = resp.value;
+        val = (char *)resp.value;
     }
 
     // TODO: add the rest of the parser loop.
