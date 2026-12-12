@@ -868,6 +868,7 @@ static void process_bin_complete_sasl_auth(conn *c) {
         c->thread->stats.auth_cmds++;
         c->thread->stats.auth_errors++;
         pthread_mutex_unlock(&c->thread->stats.mutex);
+        c->close_after_write = true;
     }
 }
 

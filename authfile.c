@@ -84,7 +84,7 @@ enum authfile_ret authfile_load(const char *file) {
         }
 
         // malformed line.
-        if (!found) {
+        if (!found || entry_cur->ulen == 0 || entry_cur->plen == 0) {
             (void)fclose(pwfile);
             free(auth_data);
             return AUTHFILE_MALFORMED;

@@ -1,7 +1,7 @@
 #!/usr/bin/env perl
 
 use strict;
-use Test::More tests => 10;
+use Test::More tests => 11;
 use FindBin qw($Bin);
 use lib "$Bin/lib";
 use MemcachedTest;
@@ -20,6 +20,8 @@ like(scalar <$sock>, qr/CLIENT_ERROR/, "failed to do a read");
 # Fail to authenticate.
 print $sock "set foo 0 0 7\r\nfoo bab\r\n";
 like(scalar <$sock>, qr/CLIENT_ERROR/, "failed to authenticate");
+is(scalar <$sock>, undef, "auth error closed connection");
+$sock = $server->new_sock;
 
 # Super long tokens are invalid.
 print $sock "set foo 0 0 2147483646\r\n";

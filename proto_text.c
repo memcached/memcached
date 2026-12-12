@@ -349,6 +349,8 @@ int try_read_command_asciiauth(conn *c) {
         c->thread->stats.auth_cmds++;
         c->thread->stats.auth_errors++;
         pthread_mutex_unlock(&c->thread->stats.mutex);
+        conn_set_state(c, conn_mwrite);
+        c->close_after_write = true;
     }
 
     return 1;
