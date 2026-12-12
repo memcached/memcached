@@ -303,6 +303,7 @@ struct mcp_cron_s {
 struct mcp_backend_label_s {
     char name[MAX_NAMELEN+1];
     char port[MAX_PORTLEN+1];
+    char source[MAX_NAMELEN+1];
     char label[MAX_LABELLEN+1];
     size_t llen; // cache label length for small speedup in pool creation.
     int conncount; // number of sockets to make.
@@ -369,6 +370,7 @@ struct mcp_backend_s {
     struct proxy_tunables tunables; // this gets copied a few times for speed.
     char name[MAX_NAMELEN+1];
     char port[MAX_PORTLEN+1];
+    char source[MAX_NAMELEN+1];
     char label[MAX_LABELLEN+1];
     struct mcp_backendconn_s be[];
 };
