@@ -6057,6 +6057,10 @@ int main (int argc, char **argv) {
     /* start up worker threads if MT mode */
 #ifdef PROXY
     if (settings.proxy_enabled) {
+        if (settings.binding_protocol != proxy_prot) {
+            fprintf(stderr, "Cannot specify a protocol with proxy mode enabled\n");
+            exit(EX_USAGE);
+        }
         settings.proxy_ctx = proxy_init(settings.proxy_uring, settings.proxy_memprofile);
     }
 #endif
