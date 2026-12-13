@@ -14,7 +14,7 @@ void proxy_thread_init(void *ctx, LIBEVENT_THREAD *thr);
 void *proxy_init(bool proxy_uring, bool proxy_memprofile);
 // TODO: need better names or a better interface for these. can be confusing
 // to reason about the order.
-void proxy_start_reload(void *arg);
+bool proxy_start_reload(void *arg);
 int proxy_first_confload(void *arg);
 int proxy_load_config(void *arg);
 void proxy_worker_reload(void *arg, LIBEVENT_THREAD *thr);

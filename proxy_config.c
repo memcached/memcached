@@ -64,13 +64,15 @@ static const char * _load_helper(lua_State *L, void *data, size_t *size) {
     return db->buf;
 }
 
-void proxy_start_reload(void *arg) {
+bool proxy_start_reload(void *arg) {
     proxy_ctx_t *ctx = arg;
     if (pthread_mutex_trylock(&ctx->config_lock) == 0) {
         ctx->loading = true;
         pthread_cond_signal(&ctx->config_cond);
         pthread_mutex_unlock(&ctx->config_lock);
+        return true;
     }
+    return false;
 }
 
 int proxy_first_confload(void *arg) {

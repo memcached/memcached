@@ -3937,6 +3937,9 @@ static int64_t monotonic_start;
 static void clock_handler(const evutil_socket_t fd, const short which, void *arg) {
     struct timeval t = {.tv_sec = 1, .tv_usec = 0};
     static bool initialized = false;
+#ifdef PROXY
+    static bool proxy_do_reload = false;
+#endif
 
     if (initialized) {
         /* only delete the event if it's actually there. */
@@ -3968,10 +3971,17 @@ static void clock_handler(const evutil_socket_t fd, const short which, void *arg
 
 #ifdef PROXY
         if (settings.proxy_ctx) {
-            proxy_start_reload(settings.proxy_ctx);
+            proxy_do_reload = true;
         }
 #endif
     }
+
+#ifdef PROXY
+    if (proxy_do_reload) {
+        // If proxy reload already running, try again next tick.
+        proxy_do_reload = !proxy_start_reload(settings.proxy_ctx);
+    }
+#endif
 
     evtimer_set(&clockevent, clock_handler, 0);
     event_base_set(main_base, &clockevent);
