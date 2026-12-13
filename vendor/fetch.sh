@@ -3,6 +3,8 @@ GITHASH="fc32e928f0f42343634cfa153924b83a16a296f8"
 SHA="2bb01940f556955dc663d739f88d99c094a2cbfe"
 FILE="${GITHASH}.tar.gz"
 
+cd "$(dirname "$0")"
+
 if ! command -v shasum >/dev/null 2>&1; then
     echo "missing command: shasum"
     exit 1
