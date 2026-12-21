@@ -311,7 +311,7 @@ int storage_get_item(LIBEVENT_THREAD *t, item *it, mc_resp *resp) {
         }
 
         // fill the header so we can get the full data + crc back.
-        eio->iov[0].iov_base = new_it;
+        eio->iov[0].iov_base = (void *) new_it;
         eio->iov[0].iov_len = ITEM_ntotal(new_it) - new_it->nbytes;
         ciovcnt++;
 
