@@ -12,8 +12,7 @@ If you're having trouble, try the wiki: https://memcached.org/wiki
 If you're trying to troubleshoot odd behavior or timeouts, see:
 https://memcached.org/timeouts
 
-https://memcached.org/ is a good resource in general. Please use the mailing
-list to ask questions, github issues aren't seen by everyone!
+https://memcached.org/ is a good resource in general.
 
 ## Dependencies
 

@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Contribution and AI policy
+    url: https://github.com/memcached/memcached/wiki/DevelopmentRepos
+    about: Read first.
