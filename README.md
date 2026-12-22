@@ -110,11 +110,12 @@ See https://build.memcached.org/ for multi-platform regression testing status.
 
 Feel free to use the issue tracker on github.
 
-**If you are reporting a security bug** please contact a maintainer privately.
-We follow responsible disclosure: we handle reports privately, prepare a
-patch, allow notifications to vendor lists. Then we push a fix release and your
-bug can be posted publicly with credit in our release notes and commit
-history.
+All reports, including security reports, must be submitted as a github issue.
+These days nearly all reports are AI assisted, often submitted repeatedly. If
+an issue is found with an AI it is safe to assume it is known to the world
+already. This is a reminder that memcached is _not to be exposed to the
+internet_. This does not mean that memcached is naturally insecure. For the
+near future this is the best we can do.
 
 ## Website
 
