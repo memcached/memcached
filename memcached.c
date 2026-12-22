@@ -4734,7 +4734,7 @@ static int _mc_meta_load_cb(const char *tag, void *ctx, void *data) {
     return reuse_mmap;
 }
 
-int main (int argc, char **argv) {
+int memcached_main(int argc, char **argv) {
     int c;
     bool lock_memory = false;
     bool do_daemonize = false;
