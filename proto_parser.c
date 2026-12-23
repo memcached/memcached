@@ -103,6 +103,17 @@ static int _process_request_gat(mcp_parser_t *pr) {
     return 0;
 }
 
+// get[s] <exptime> <key>*\r\n
+static int _process_request_get(mcp_parser_t *pr) {
+    mcmc_tokenize(pr->request, pr->reqlen, &pr->tok, 255);
+    if (pr->tok.ntokens < 2) {
+        return -1;
+    }
+    pr->keytoken = 1;
+    _process_request_key(pr);
+    return 0;
+}
+
 #define NOREPLYSTR "noreply"
 #define NOREPLYLEN sizeof(NOREPLYSTR)-1
 // given a tokenized parser for a normal ASCII command, checks for noreply
@@ -240,7 +251,7 @@ int process_request(mcp_parser_t *pr, const char *command, size_t cmdlen) {
                 if (cm[1] == 'e' && cm[2] == 't') {
                     cmd = CMD_GET;
                     type = CMD_TYPE_GET;
-                    ret = _process_request_simple(pr, 2);
+                    ret = _process_request_get(pr);
                 }
                 if (cm[1] == 'a' && cm[2] == 't') {
                     type = CMD_TYPE_GET;
@@ -262,7 +273,7 @@ int process_request(mcp_parser_t *pr, const char *command, size_t cmdlen) {
             if (strncmp(cm, "gets", 4) == 0) {
                 cmd = CMD_GETS;
                 type = CMD_TYPE_GET;
-                ret = _process_request_simple(pr, 2);
+                ret = _process_request_get(pr);
             } else if (strncmp(cm, "incr", 4) == 0) {
                 cmd = CMD_INCR;
                 ret = _process_request_simple(pr, 3);
