@@ -1,5 +1,5 @@
 name: Bug report or request
-description: For people who run memcached. Keep it short.
+description: For people who run memcached. Keep it brief.
 body:
   - type: markdown
     attributes:
@@ -7,12 +7,29 @@ body:
         Read the [contribution policy](https://github.com/memcached/memcached/wiki/DevelopmentRepos)
         before posting, especially if an AI found or wrote any of this. We do
         not want to read long automated writeups.
+  - type: dropdown
+    attributes:
+      label: How was this discovered?
+      options:
+        - Experienced issue as user or packager of memcached
+        - Client author or infrastructure development
+        - Pure code audit, AI or otherwise
+    validations:
+      required: true
   - type: textarea
     attributes:
       label: Describe the problem
       description: >
         One or two sentences. Lead with the problem. Tip: Instead of giving
         walking directions to a location, give us the reason to go there.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Affected users?
+      description: >
+        What realistic configuration or user traffic would see this issue? We must
+        prioritize issues facing users. Not every bug needs to be repaired.
     validations:
       required: true
   - type: textarea
