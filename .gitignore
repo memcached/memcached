@@ -5,6 +5,7 @@
 *.tcov
 .cache
 .deps
+.dirstamp
 .buildbot
 INSTALL
 Makefile
