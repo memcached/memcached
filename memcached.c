@@ -3041,6 +3041,9 @@ static void drive_machine(conn *c) {
                 res = write(sfd, str, strlen(str));
                 close(sfd);
             } else {
+                if (c->transport == local_transport) {
+                    setsockopt(sfd, SOL_SOCKET, SO_SNDBUF, (void *)&settings.unix_sndbuf_size, sizeof(settings.unix_sndbuf_size));
+                }
                 // run accept routine if ssl is compiled + enabled
                 bool fail = false;
                 void *ssl_v = ssl_accept(c, sfd, &fail);
@@ -3405,7 +3408,7 @@ static int new_socket(struct addrinfo *ai) {
 /*
  * Sets a socket's send buffer size to the maximum allowed by the system.
  */
-static void maximize_sndbuf(const int sfd) {
+static int maximize_sndbuf(const int sfd) {
     socklen_t intsize = sizeof(int);
     int last_good = 0;
     int min, max, avg;
@@ -3419,7 +3422,7 @@ static void maximize_sndbuf(const int sfd) {
 #endif /* #ifdef _WIN32 */
         if (settings.verbose > 0)
             perror("getsockopt(SO_SNDBUF)");
-        return;
+        return 0;
     }
 
     /* Binary-search for the real maximum. */
@@ -3438,6 +3441,8 @@ static void maximize_sndbuf(const int sfd) {
 
     if (settings.verbose > 1)
         fprintf(stderr, "<%d send buffer was %d, now %d\n", sfd, old_size, last_good);
+
+    return last_good;
 }
 
 /**
@@ -3875,6 +3880,15 @@ static int server_socket_unix(const char *path, int access_mask) {
     setsockopt(sfd, SOL_SOCKET, SO_REUSEADDR, (void *)&flags, sizeof(flags));
     setsockopt(sfd, SOL_SOCKET, SO_KEEPALIVE, (void *)&flags, sizeof(flags));
     setsockopt(sfd, SOL_SOCKET, SO_LINGER, (void *)&ling, sizeof(ling));
+    // Cache max sndbuf size for unix sockets.
+    settings.unix_sndbuf_size = maximize_sndbuf(sfd);
+#define MAX_UNIX_SNDBUF_SIZE (1024 * 1024 * 4)
+    if (settings.unix_sndbuf_size > MAX_UNIX_SNDBUF_SIZE) {
+        // UDP clamp is higher (256mb as of this writing). net.core.wmem_max
+        // should clamp this but in case the user has that set extremely high
+        // we give it a reasonable max value here.
+        settings.unix_sndbuf_size = MAX_UNIX_SNDBUF_SIZE;
+    }
 
     /*
      * the memset call clears nonstandard fields in some implementations

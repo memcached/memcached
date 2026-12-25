@@ -521,6 +521,7 @@ struct settings {
     bool temp_lru; /* TTL < temporary_ttl uses TEMP_LRU */
     uint32_t temporary_ttl; /* temporary LRU threshold */
     int idle_timeout;       /* Number of seconds to let connections idle */
+    int unix_sndbuf_size;   /* Autodetected max sndbuf for unix sockets */
     unsigned int logger_watcher_buf_size; /* size of logger's per-watcher buffer */
     unsigned int logger_buf_size; /* size of per-thread logger buffer */
     unsigned int read_buf_mem_limit; /* total megabytes allowable for net buffers */
