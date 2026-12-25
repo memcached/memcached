@@ -822,11 +822,11 @@ AC_CHECK_FUNCS(cap_enter, [
 ],[])
 
 AC_CHECK_FUNCS(sandbox_init, [
-   AC_CHECK_HEADER(sandbox.h, [
+   AC_CHECK_DECL(kSBXProfileNoInternet, [
       AC_DEFINE([HAVE_DROP_PRIVILEGES], 1,
          [Define this if you have an implementation of drop_privileges()])
       build_darwin_privs=yes
-   ], [])
+   ], [], [#include <sandbox.h>])
 ],[])
 
 
