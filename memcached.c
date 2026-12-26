@@ -2319,10 +2319,8 @@ enum delta_result_type do_add_delta(LIBEVENT_THREAD *t, const char *key, const s
         memcpy(ITEM_data(new_it) + res, "\r\n", 2);
         new_it->it_flags |= (it->it_flags & ITEM_KEY_BINARY);
         item_replace(it, new_it, hv, (settings.use_cas) ? get_cas_id() : 0);
-        // Overwrite the older item's CAS with our new CAS since we're
-        // returning the CAS of the old item below.
-        ITEM_set_cas(it, (settings.use_cas) ? ITEM_get_cas(new_it) : 0);
-        do_item_remove(new_it);       /* release our reference */
+        do_item_remove(it);       /* release old it reference */
+        it = new_it; // leave this reference and handle it below.
     } else {
         /* Should never get here. This means we somehow fetched an unlinked
          * item. TODO: Add a counter? */
