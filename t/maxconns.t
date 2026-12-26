@@ -8,14 +8,15 @@ use FindBin qw($Bin);
 use lib "$Bin/lib";
 use MemcachedTest;
 
-my $server = new_memcached();
+my $maxconns = 230;
+my $server = new_memcached("-c $maxconns -m 64 -U 0");
 test_maxconns($server);
 
 my $ext_path;
 if (supports_extstore()) {
     $ext_path = "/tmp/extstore.$$";
 
-    my $server = new_memcached("-m 64 -U 0 -o ext_path=$ext_path:64m");
+    my $server = new_memcached("-c $maxconns -m 64 -U 0 -o ext_path=$ext_path:64m");
     test_maxconns($server);
 }
 
@@ -27,7 +28,7 @@ sub test_maxconns {
     my $num_sockets;
     my $rejected_conns = 0;
     my $stats;
-    for (1 .. 1024) {
+    for (1 .. $maxconns+8) {
       my $sock = $server->new_sock;
       if (defined($sock)) {
         push(@sockets, $sock);
