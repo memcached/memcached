@@ -1471,13 +1471,15 @@ static int mcp_mutator_new(lua_State *L, enum mcp_mut_type type) {
         if (lua_getfield(L, x, "t") != LUA_TNIL) {
             enum mcp_mut_steptype st = mcp_mutator_steptype(L);
             const struct mcp_mut_entry *e = &mcp_mut_entries[st];
-            if (!(e->t & type)) {
-                proxy_lua_ferror(L, "mutator step %d: step incompatible with mutator type", x);
-            }
             if ((st == mcp_mut_step_none) || e->c == NULL) {
                 proxy_lua_ferror(L, "mutator step %d: unknown step type", x);
             }
+            if (!(e->t & type)) {
+                proxy_lua_ferror(L, "mutator step %d: step incompatible with mutator type", x);
+            }
             size += e->c(L, x);
+        } else {
+            proxy_lua_ferror(L, "mutator step %d: missing 't' argument", x);
         }
         lua_pop(L, 1); // drop 't' or nil
         scount++;
