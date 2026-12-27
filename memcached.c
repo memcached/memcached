@@ -552,13 +552,13 @@ void conn_worker_readd(conn *c) {
             event_active(&c->event, 0, 0);
             break;
         case conn_nread:
+        case conn_swallow:
             // ran IO queue while waiting for set payload.
         case conn_write:
         case conn_mwrite:
         case conn_read:
         case conn_parse_cmd:
             // No-ops if we weren't in a suspended state to begin with
-            // TODO: which other states for this?
             break;
         default:
             event_del(&c->event);
