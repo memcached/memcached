@@ -761,7 +761,8 @@ this may return the current CAS value for "EX" return code conditions.
 Similar to the basic "cas" command, only store item if the supplied token
 matches the current CAS value of the item. When combined with the 'I' flag, a
 CAS value that is _lower_ than the current value may be accepted, but the item
-will be marked as "stale", returning the X flag with mget requests.
+will be marked as "stale", returning the X flag with mget requests. If stale,
+the item keeps its prior TTL and CAS values.
 
 - F(token): set client flags to token (32 bit unsigned numeric)
 

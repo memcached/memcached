@@ -1590,9 +1590,10 @@ enum store_item_type do_store_item(item *it, int comm, LIBEVENT_THREAD *t, const
                 } else if (cas_res == CAS_STALE) {
                     // if we're allowed to set a stale value, CAS must be lower than
                     // the current item's CAS.
-                    // This replaces the value, but should preserve TTL, and stale
+                    // This replaces the value, but preserves TTL, CAS, and stale
                     // item marker bit + token sent if exists.
                     it->exptime = old_it->exptime;
+                    cas_in = old_cas;
                     it->it_flags |= ITEM_STALE;
                     if (old_it->it_flags & ITEM_TOKEN_SENT) {
                         it->it_flags |= ITEM_TOKEN_SENT;

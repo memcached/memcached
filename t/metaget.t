@@ -673,6 +673,7 @@ subtest 'marith with CAS override' => sub {
     ok($ttl > 0 && $ttl <= 30, "TTL is within requested window");
     ok($res->{size} == 3, "Size returned correctly");
     is($res->{val}, "moo", "value matches");
+    my $hold_cas = get_flag($res, 'c');
 
     note "trying to fail then stale set via mset";
     print $sock "ms toinv 1 T90 C0\r\nf\r\n";
@@ -688,6 +689,7 @@ subtest 'marith with CAS override' => sub {
     unlike($res->{flags}, qr/W/, "didn't win: token already sent");
     $ttl = get_flag($res, 't');
     ok($ttl > 0 && $ttl <= 30, "TTL wasn't modified");
+    is(get_flag($res, 'c'), $hold_cas, "CAS wasn't modified after set stale");
 
     # TODO: CAS too high?
 
