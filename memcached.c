@@ -1410,7 +1410,7 @@ static void reset_cmd_handler(conn *c) {
         conn_set_state(c, conn_parse_cmd);
     } else if (c->resp_head) {
         conn_set_state(c, conn_mwrite);
-    } else if (c->ssl_enabled && ssl_pending(c->ssl)) {
+    } else if (ssl_pending(c->ssl)) {
         // We may have pending bytes in the TLS BIO because of a mismatch
         // between TLS records and occasional direct reads from the network.
         // Round-trip back through the read code instead of stopping.
@@ -3106,6 +3106,8 @@ static void drive_machine(conn *c) {
                 if (c->resp_head) {
                     // Buffered responses waiting, flush in the meantime.
                     conn_set_state(c, conn_mwrite);
+                } else if (ssl_pending(c->ssl)) {
+                    conn_set_state(c, conn_read);
                 } else {
                     conn_set_state(c, conn_waiting);
                 }
@@ -3127,7 +3129,7 @@ static void drive_machine(conn *c) {
                 pthread_mutex_lock(&c->thread->stats.mutex);
                 c->thread->stats.conn_yields++;
                 pthread_mutex_unlock(&c->thread->stats.mutex);
-                if (c->rbytes > 0) {
+                if (c->rbytes > 0 || ssl_pending(c->ssl)) {
                     /* We have already read in data into the input buffer,
                        so libevent will most likely not signal read events
                        on the socket (unless more data is available. As a

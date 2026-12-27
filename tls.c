@@ -436,7 +436,7 @@ void ssl_conn_close(void *ssl_in) {
 
 int ssl_pending(void *ssl_in) {
     SSL *ssl = ssl_in;
-    return SSL_pending(ssl);
+    return ssl ? SSL_pending(ssl) : 0;
 }
 
 void ssl_init_conn(conn *c, void *ssl_in) {
