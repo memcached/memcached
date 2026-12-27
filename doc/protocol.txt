@@ -1321,8 +1321,10 @@ integers separated by a colon (treat this as a floating point number).
 | rusage_system         | 32u.32u | Accumulated system time for this process  |
 |                       |         | (seconds:microseconds)                    |
 | curr_items            | 64u     | Current number of items stored            |
-| total_items           | 64u     | Total number of items stored since        |
-|                       |         | the server started                        |
+| total_items           | 64u     | Total number of times the hash table has  |
+|                       |         | been modified. DEPRECATED: counter has no |
+|                       |         | useful meaning and will be 0 or removed   |
+|                       |         | in the next major release.                |
 | bytes                 | 64u     | Current number of bytes used              |
 |                       |         | to store items                            |
 | max_connections       | 32u     | Max number of simultaneous connections    |
