@@ -3329,6 +3329,9 @@ static void drive_machine(conn *c) {
                     conn_cleanup(c);
                 else
                     conn_close(c);
+            } else {
+                // Waiting on sub-IO's to drain, avoid re-waking on closed sock.
+                event_del(&c->event);
             }
             stop = true;
             break;
