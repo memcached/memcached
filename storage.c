@@ -925,6 +925,7 @@ static int storage_compact_check(void *storage, logger *l,
 struct storage_compact_wrap {
     obj_io io;
     pthread_mutex_t lock; // gates the bools.
+    pthread_cond_t cond;
     bool done;
     bool submitted;
     bool miss; // version flipped out from under us
@@ -1088,11 +1089,13 @@ static void _storage_compact_cb(void *e, obj_io *io, int ret) {
     struct storage_compact_wrap *wrap = (struct storage_compact_wrap *)io->data;
     assert(wrap->submitted == true);
 
+    pthread_mutex_lock(&wrap->lock);
     if (ret < 1) {
         wrap->miss = true;
     }
     wrap->done = true;
 
+    pthread_cond_signal(&wrap->cond);
     pthread_mutex_unlock(&wrap->lock);
 }
 
@@ -1124,6 +1127,7 @@ static void *storage_compact_thread(void *arg) {
     }
 
     pthread_mutex_init(&wrap.lock, NULL);
+    pthread_cond_init(&wrap.cond, NULL);
     wrap.done = false;
     wrap.submitted = false;
     wrap.io.data = &wrap;
@@ -1158,6 +1162,9 @@ static void *storage_compact_thread(void *arg) {
                 wrap.miss = false;
 
                 extstore_submit_bg(storage, &wrap.io);
+                while (!wrap.done) {
+                    pthread_cond_wait(&wrap.cond, &wrap.lock);
+                }
             } else if (wrap.miss) {
                 LOGGER_LOG(l, LOG_SYSEVENTS, LOGGER_COMPACT_ABORT,
                         NULL, page_id);
