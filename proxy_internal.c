@@ -46,6 +46,7 @@ static void _storage_get_item_cb(void *e, obj_io *eio, int ret) {
         } else {
             assert(1 == 0);
         }
+        mcmc_parse_buf(resp->iov[0].iov_base, resp->iov[0].iov_len, &io->client_resp->resp);
     }
 
     if (!miss) {
@@ -297,6 +298,7 @@ int mcplib_internal_run(mcp_rcontext_t *rctx) {
         STAILQ_INSERT_TAIL(&q->stack, (io_pending_t *)io, iop_next);
 
         io->rctx = rctx;
+        io->client_resp = r; // so we can reparse later if necessary.
         io->c = rctx->c;
         // mark the buffer into the mcp_resp for freeing later.
         r->buf = io->eio.buf;
