@@ -582,7 +582,7 @@ void proxy_return_rctx_cb(io_pending_t *pending) {
 }
 
 // This is called if resp_finish is called while an iop exists on the
-// resp.
+// resp or V2's mcp.internal is in use.
 // so we need to release our iop and rctx.
 // - This can't happen unless we're doing extstore fetches.
 // - the request context is freed before connection processing resumes.

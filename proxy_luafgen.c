@@ -1185,6 +1185,11 @@ static void proxy_return_rqu_cb(io_pending_t *pending) {
     do_cache_free(p->thread->io_cache, p);
 }
 
+static void proxy_return_rqu_ext_cb(io_pending_t *pending) {
+    proxy_finalize_rctx_cb(pending); // handle extstore case
+    proxy_return_rqu_cb(pending); // frees the IO
+}
+
 void mcp_run_rcontext_handle(mcp_rcontext_t *rctx, int handle) {
     struct mcp_rqueue_s *rqu = NULL;
     rqu = &rctx->qslots[handle];
@@ -1216,7 +1221,7 @@ void mcp_run_rcontext_handle(mcp_rcontext_t *rctx, int handle) {
                 p->background = true;
                 rctx->pending_reqs++;
             } else if (resp->io_pending) {
-                resp->io_pending->return_cb = proxy_return_rqu_cb;
+                resp->io_pending->return_cb = proxy_return_rqu_ext_cb;
                 // Add io object to extstore submission queue.
                 io_queue_t *q = thread_io_queue_get(rctx->fgen->thread, IO_QUEUE_EXTSTORE);
                 io_pending_proxy_t *io = (io_pending_proxy_t *)resp->io_pending;
