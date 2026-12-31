@@ -291,9 +291,17 @@ static void complete_incr_bin(conn *c, char *extbuf) {
     if (c->binary_header.request.cas != 0) {
         cas = c->binary_header.request.cas;
     }
-    switch(add_delta(c->thread, key, nkey, c->cmd == PROTOCOL_BINARY_CMD_INCREMENT,
-                     req->message.body.delta, tmpbuf,
-                     &cas)) {
+    uint32_t hv = hash(key, nkey);
+    item_lock(hv);
+    enum delta_result_type res = do_add_delta(c->thread, key, nkey,
+                        c->cmd == PROTOCOL_BINARY_CMD_INCREMENT,
+                        req->message.body.delta, tmpbuf, &cas, hv, NULL);
+    if (res != DELTA_ITEM_NOT_FOUND) {
+        // Only need to retain lock for initial value mode.
+        item_unlock(hv);
+    }
+
+    switch(res) {
     case OK:
         rsp->message.body.value = htonll(strtoull(tmpbuf, NULL, 10));
         if (cas) {
@@ -325,14 +333,14 @@ static void complete_incr_bin(conn *c, char *extbuf) {
                 memcpy(ITEM_data(it) + res, "\r\n", 2);
                 c->thread->cur_sfd = c->sfd; // for store_item logging.
 
-                if (store_item(it, NREAD_ADD, c->thread, NULL, &cas, (settings.use_cas) ? get_cas_id() : 0, CAS_NO_STALE)) {
+                if (do_store_item(it, NREAD_ADD, c->thread, hv, NULL, &cas, (settings.use_cas) ? get_cas_id() : 0, CAS_NO_STALE)) {
                     c->cas = cas;
                     write_bin_response(c, &rsp->message.body, 0, 0, sizeof(rsp->message.body.value));
                 } else {
                     write_bin_error(c, PROTOCOL_BINARY_RESPONSE_NOT_STORED,
                                     NULL, 0);
                 }
-                item_remove(it);         /* release our reference */
+                do_item_remove(it);         /* release our reference */
             } else {
                 out_of_memory(c,
                         "SERVER_ERROR Out of memory allocating new item");
@@ -348,6 +356,7 @@ static void complete_incr_bin(conn *c, char *extbuf) {
 
             write_bin_error(c, PROTOCOL_BINARY_RESPONSE_KEY_ENOENT, NULL, 0);
         }
+        item_unlock(hv);
         break;
     case DELTA_ITEM_CAS_MISMATCH:
         write_bin_error(c, PROTOCOL_BINARY_RESPONSE_KEY_EEXISTS, NULL, 0);
